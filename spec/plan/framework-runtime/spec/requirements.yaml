@@ -81,7 +81,11 @@ memberships:
     it never becomes a second account. An address counts only once
     it is verified, and someone who signs up with an email address
     and a password gets in nowhere until they have verified it. An
-    address stays with its account when that account is removed.
-    Such a code works once and for one day, only for a sign-in that
-    belongs to no account yet. A way to sign in can be taken off an
-    account again, but not the last one, and then it gets nobody in.
+    address stays with its account when that account is removed,
+    unless the owner lets go of it on purpose, such as after the
+    wrong person used a code. Someone in no account yet gets in
+    nowhere with an address that isn't verified, even with a good
+    code. Such a code works once and for one day, only for a sign-in
+    that belongs to no account yet. A way to sign in can be taken
+    off an account again, but not the last one, and then it gets
+    nobody in.
