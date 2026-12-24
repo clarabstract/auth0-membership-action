@@ -26,11 +26,12 @@ The contract is [spec/cli.md](spec/cli.md).
 | Who | Gets |
 | --- | --- |
 | Someone the membership service lets into the service | their user ID, all their tenancy groups with names, their default one, and the role `CHAT` in each |
-| An admin of the service, signing in by authorization code through the admin page's app | the same, with every role the service declares in each group. A renewal gives `CHAT` |
+| An admin of the service, signing in by authorization code through the admin page's app | the same, with every role the service declares but `SCRIPT` in each group. A renewal gives `CHAT` |
 | Someone without access, in a browser | the code form. A good code lets them in at once, a bad one ends the sign-in |
 | Someone without access, at a renewal, a silent sign-in, or with no form set up | a refusal that says an invite is needed |
-| Someone whose verified address belongs to an account that signs in another way | "You already have an account here that signs in with Google. Sign in that way instead.", above the code field when there is a form. Once a code is typed, a refusal says the same whatever the reason |
+| Someone whose verified address belongs to an account that signs in another way | "You already have an account here that signs in with Google. Sign in that way instead.", above the code field when there is a form. Once a code is typed, every refused code gets one answer |
 | An email-and-password account whose address isn't verified, or that has none | a refusal that says so, before the membership service is asked |
+| Someone the membership service doesn't know, with no verified address | a refusal that asks them to verify it with that account and sign in again, never the code form |
 | A login that Auth0 has linked to another one | a refusal |
 | Anyone, while the membership service is down, slow (10 seconds for everything) or answers oddly, or when anything in the Action throws | a refusal that says to try again shortly |
 | A service's script, by client credentials | its one fixed group with the role `SCRIPT`, without asking the membership service |
@@ -76,7 +77,9 @@ examples are made up.
 
 - `audience` is the service's API identifier in Auth0.
 - `adminUiClientId` is the admin page's own app and `roles` is every role the
-  service declares. They go together.
+  service declares, `CHAT` among them. They go together. No person ever gets
+  `SCRIPT`, so with only `CHAT` and `SCRIPT` listed an admin gets no more than
+  a member.
 - `script` is the service's script credential, and the user ID and tenancy
   group it gets, both in wire form.
 

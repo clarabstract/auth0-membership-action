@@ -113,6 +113,19 @@ describe('with the real membership service', { skip: cannotRun }, () => {
     assert.equal(letIn(await signIn(google)), id);
   });
 
+  it('asks a stranger to verify their address, code or not, and leaves a good code unused', async () => {
+    const user = { ...newLogin('github'), email_verified: false };
+    const wanted = refused(await signIn(user));
+    assert.match(wanted, /Verify your address with that account/);
+    const { code } = await service.scenario.makeCode();
+    assert.equal(refused(await typeCode(user, code)), wanted);
+    assert.equal(refused(await typeCode(user, 'FAKE-CODE-1234')), wanted);
+    const verified = { ...user, email_verified: true };
+    const id = letIn(await typeCode(verified, code));
+    // Once the login is known it needs no address.
+    assert.equal(letIn(await signIn(user)), id);
+  });
+
   it('refuses a renewal once access is removed', async () => {
     const { owner, wishlist, awaitAddress } = service.scenario;
     const user = newLogin();

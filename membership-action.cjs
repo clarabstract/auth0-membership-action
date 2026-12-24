@@ -59,6 +59,9 @@ const REASONS = {
   identity: "This login can't be used here: Auth0 has linked it to another one, or didn't say which account it is.",
   notVerified: "This account's email address hasn't been verified yet. Use the link in the email you were sent, then sign in again.",
   noAddress: "This account has no email address, so it can't be used here. Please sign in another way.",
+  addressNeeded:
+    "This way of signing in didn't give us a verified email address, and a first sign-in needs one. " +
+    'Verify your address with that account, then sign in again.',
   inviteNeeded: 'You need an invite to use this service. Ask the person who runs it for one, then sign in again.',
   code: "That didn't let you in. You need an invite to use this service: sign in again to try another code, or ask the person who runs it for one.",
   tryAgain: "We couldn't check your access just now. Please try again shortly.",
@@ -77,7 +80,7 @@ const isObject = (value) => typeof value === 'object' && value !== null;
 const isWireId = (value) => isSet(value) && WIRE_ID.test(value);
 const isRoleList = (value) =>
   Array.isArray(value) &&
-  value.length > 0 &&
+  value.includes(CHAT_ROLE) &&
   value.every((name) => isSet(name) && GRAPHQL_NAME.test(name)) &&
   new Set(value).size === value.length;
 const hasOnly = (object, names) => Object.keys(object).every((name) => names.includes(name));
@@ -282,8 +285,9 @@ async function askMemberships({ method, params, refusals }, secrets, cache) {
     if (code !== DECLARED_ERROR) throw Number.isInteger(code) ? new CallFailed(`${method} got JSON-RPC error ${code}`) : oddAnswer();
     const declared = Array.isArray(data?.errors) && data.errors.length === 1 ? data.errors[0] : undefined;
     const provider = declared?.existingAccountProvider ?? null;
-    if (!refusals.includes(declared?.__typename) || (provider !== null && !isSet(provider))) throw oddAnswer();
-    return { refusal: { existingAccountProvider: provider } };
+    const type = declared?.__typename;
+    if (!refusals.includes(type) || (provider !== null && !isSet(provider))) throw oddAnswer();
+    return { refusal: { type, existingAccountProvider: provider } };
   }
   const signIn = answer.result?.signIn;
   if (!isGoodSignIn(signIn)) throw oddAnswer();
@@ -331,7 +335,8 @@ function isInteractive(event, api) {
 
 function membershipClaims(event, service, { userId, role, tenancyGroups, defaultTenancyGroupId }) {
   const namespace = event.secrets.CLAIM_NAMESPACE;
-  const roles = role === 'ADMIN' && isAdminPageSignIn(event, service) ? service.roles : [CHAT_ROLE];
+  // SCRIPT is for programs, so no person gets it, not even an admin.
+  const roles = role === 'ADMIN' && isAdminPageSignIn(event, service) ? service.roles.filter((r) => r !== SCRIPT_ROLE) : [CHAT_ROLE];
   const byGroup = (value) => Object.fromEntries(tenancyGroups.map((g) => [g.tenancyGroupId, value(g)]));
   const claims = {
     [`${namespace}user_id`]: userId,
@@ -347,7 +352,8 @@ function membershipClaims(event, service, { userId, role, tenancyGroups, default
  * - questionFor: takes the sign-in's description, gives the operation to
  *   call, its arguments and the declared errors it may answer with.
  *   Undefined refuses the login as a refused code does.
- * - onRefusal: ends the login when the answer is one of those errors
+ * - onRefusal: ends the login when the answer is one of those errors, other
+ *   than the one that asks for a verified address
  */
 async function addTenancyGroups(event, api, deny, { questionFor, onRefusal }) {
   const service = serviceOf(event, postLoginSecrets, deny);
@@ -370,7 +376,9 @@ async function addTenancyGroups(event, api, deny, { questionFor, onRefusal }) {
   }
 
   const answer = await askMemberships(question, event.secrets, api.cache);
-  if (answer.refusal !== undefined) onRefusal(answer.refusal);
+  // No code helps here, and the service says so before it looks at one.
+  if (answer.refusal?.type === 'VerifiedAddressNeeded') deny(REASONS.addressNeeded);
+  else if (answer.refusal !== undefined) onRefusal(answer.refusal);
   else setClaims(api, membershipClaims(event, service, answer.signIn), deny);
 }
 
@@ -394,7 +402,7 @@ const denyTokenRequest = (api, reason) => api.access.deny('server_error', reason
 
 exports.onExecutePostLogin = refusingFailures(denyLogin, async (event, api, deny) => {
   await addTenancyGroups(event, api, deny, {
-    questionFor: (signIn) => ({ method: 'resolveSignIn', params: signIn, refusals: ['InviteNeeded'] }),
+    questionFor: (signIn) => ({ method: 'resolveSignIn', params: signIn, refusals: ['VerifiedAddressNeeded', 'InviteNeeded'] }),
     onRefusal: ({ existingAccountProvider: provider }) => {
       const formId = event.secrets.CODE_FORM_ID;
       if (!isSet(formId) || !isInteractive(event, api)) {
@@ -420,7 +428,7 @@ exports.onContinuePostLogin = refusingFailures(denyLogin, async (event, api, den
       const typed = event.prompt.fields?.code;
       const code = typeof typed === 'string' ? typed.trim() : '';
       if (code === '' || code.length > MAX_CODE_LENGTH) return undefined;
-      return { method: 'useSignInCode', params: { ...signIn, code }, refusals: ['InviteNeeded', 'CodeRefused'] };
+      return { method: 'useSignInCode', params: { ...signIn, code }, refusals: ['VerifiedAddressNeeded', 'InviteNeeded', 'CodeRefused'] };
     },
     // The form isn't shown again: Auth0 documents one form per Action, and
     // signing in again for each try slows down guessing. The reason is the

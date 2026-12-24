@@ -300,10 +300,10 @@ describe('Post Login: the claims', () => {
     }
   });
 
-  it("gives an admin every role in each group on the admin page's sign-in, and a member CHAT", async () => {
+  it("gives an admin every role but SCRIPT in each group on the admin page's sign-in, and a member CHAT", async () => {
     for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
       answers = [result(ADMIN), result(MEMBER)];
-      assert.deepEqual(claim(await run(name, event(ON_ADMIN_PAGE)), 'tenants'), inEach('EDITOR', 'CHAT', 'SCRIPT'));
+      assert.deepEqual(claim(await run(name, event(ON_ADMIN_PAGE)), 'tenants'), inEach('EDITOR', 'CHAT'));
       assert.deepEqual(claim(await run(name, event(ON_ADMIN_PAGE)), 'tenants'), inEach('CHAT'));
     }
   });
@@ -320,6 +320,21 @@ describe('Post Login: the claims', () => {
       assert.deepEqual(claim(await run(LOGIN, eventWith(over, secrets)), 'tenants'), inEach('CHAT'));
     });
   }
+
+  it('never gives a person SCRIPT, wherever it is listed and however they sign in', async () => {
+    for (const roles of [['SCRIPT', 'CHAT'], ['CHAT', 'SCRIPT', 'EDITOR']]) {
+      for (const signIn of [ADMIN, MEMBER]) {
+        for (const over of [{}, ON_ADMIN_PAGE, { ...ON_ADMIN_PAGE, ...REFRESH }, { client: { client_id: SCRIPT_CLIENT } }]) {
+          for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
+            answers = [result(signIn)];
+            const tenants = claim(await run(name, event(over, listing({ ...SERVICE, roles }))), 'tenants') as Record<string, string[]>;
+            assert.deepEqual(Object.keys(tenants), [HOME, CABIN]);
+            for (const given of Object.values(tenants)) assert.ok(given.includes('CHAT') && !given.includes('SCRIPT'), String(given));
+          }
+        }
+      }
+    }
+  });
 
   it('counts bytes, allows exactly 4096, and leaves the names out one byte later', async () => {
     const sizeWith = async (name: string) => {
@@ -375,6 +390,16 @@ describe('Post Login: when it needs a code', () => {
       assert.equal(reasonOf(await run(CONTINUE, sentForm())), reasonOf(await run(CONTINUE, sentForm())));
     });
   }
+
+  it('asks for a verified address instead of a code when the service needs one, in the same words after a code', async () => {
+    const reasons = new Set<string>();
+    for (const [name, event] of [[LOGIN, eventWith()], [LOGIN, eventWith(REFRESH)], [CONTINUE, sentForm()]] as const) {
+      answers = [declared({ __typename: 'VerifiedAddressNeeded', message: 'No.' })];
+      reasons.add(reasonOf(await run(name, event)));
+    }
+    assert.equal(reasons.size, 1);
+    assert.match([...reasons][0], /Verify your address with that account, then sign in again/);
+  });
 
   const notInteractive: [string, Json, Json, boolean][] = [
     ['a refresh', REFRESH, {}, true],
@@ -730,7 +755,7 @@ describe('SERVICES', () => {
     [
       'roles that are missing or malformed',
       'SERVICES roles',
-      [noRoles, ...[null, [], 'CHAT SCRIPT', ['CHAT', 'CHAT'], ['CHAT SCRIPT'], ['1CHAT'], ['CHAT\n'], [7]].map((roles) => ({ ...SERVICE, roles }))],
+      [noRoles, ...[null, [], ['SCRIPT'], ['EDITOR', 'chat'], 'CHAT SCRIPT', ['CHAT', 'CHAT'], ['CHAT SCRIPT'], ['1CHAT'], ['CHAT\n'], [7]].map((roles) => ({ ...SERVICE, roles }))],
     ],
     [
       'a malformed script',
@@ -819,15 +844,15 @@ describe('SERVICES', () => {
       }
     });
 
-    it(`gives an admin every role on their own service's admin page only, when it is listed ${order}`, async () => {
+    it(`gives an admin their roles on their own service's admin page only, when it is listed ${order}`, async () => {
       const rolesFor = async (name: string, event: Json) => {
         answers = [result(ADMIN)];
         return claim(await run(name, event), 'tenants')[HOME];
       };
       const onOtherPage = { client: { client_id: OTHER_SERVICE.adminUiClientId } };
       for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
-        assert.deepEqual(await rolesFor(name, event(ON_ADMIN_PAGE, both)), SERVICE.roles);
-        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...onOtherPage }, both)), OTHER_SERVICE.roles);
+        assert.deepEqual(await rolesFor(name, event(ON_ADMIN_PAGE, both)), ['EDITOR', 'CHAT']);
+        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...onOtherPage }, both)), ['CHAT', 'PUBLISHER']);
         assert.deepEqual(await rolesFor(name, event({ ...onOther, ...ON_ADMIN_PAGE }, both)), ['CHAT']);
         assert.deepEqual(await rolesFor(name, event(onOtherPage, both)), ['CHAT']);
         // The same when the token's service has no admin page of its own.
@@ -909,7 +934,7 @@ describe("with jwt-tenant-auth's real token check", () => {
         const outcome = await authenticate(set, tenant);
         assert.ok(outcome.ok);
         const { userId, tenantId, roles } = outcome.caller;
-        assert.deepEqual({ userId, tenantId, roles }, { userId: USER, tenantId: expected, roles: ['EDITOR', 'CHAT', 'SCRIPT'] });
+        assert.deepEqual({ userId, tenantId, roles }, { userId: USER, tenantId: expected, roles: ['EDITOR', 'CHAT'] });
       }
     }
   });
