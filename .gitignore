@@ -7,3 +7,6 @@ review/*
 !review/attention.json
 !review/ticks.yaml
 findings/
+
+# Copies and databases the tests make.
+.data/
