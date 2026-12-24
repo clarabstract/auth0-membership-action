@@ -139,7 +139,7 @@ try again.
 
 Auth0 allows a secret 4096 characters. Written with no spaces and a
 55-character audience, an entry with everything in it takes about 290,
-so 13 services fit, or 26 with an admin page and no script. The Action
+so 14 services fit, or 27 with an admin page and no script. The Action
 doesn't check the length.
 
 ## Reads
