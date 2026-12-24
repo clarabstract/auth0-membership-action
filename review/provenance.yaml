@@ -18,9 +18,21 @@ arguments-and-options.onExecuteCredentialsExchange(event, api):
 environment.CLAIM_NAMESPACE:
   origin: own
   added: "only checked to be set, as in the stub"
-environment.SERVICE_AUDIENCE:
+environment.SERVICES:
   origin: own
-  added: "one service per install"
+  added: "one JSON secret for every service, so that one install serves all"
+environment.SERVICES audience:
+  origin: own
+  added: "what makes an audience a fault"
+environment.SERVICES adminUiClientId:
+  origin: own
+  added: "set together with roles"
+environment.SERVICES roles:
+  origin: own
+  added: "a JSON list of GraphQL names"
+environment.SERVICES script:
+  origin: own
+  added: "an object, left out for a service with no script"
 environment.TOKEN_ISSUER:
   origin: own
   added: "one secret for both the issuer sent and the token address; an https origin ending in /"
@@ -39,21 +51,6 @@ environment.MEMBERSHIP_CLIENT_SECRET:
 environment.CODE_FORM_ID:
   origin: own
   added: "optional, so the Action works without a form"
-environment.ADMIN_UI_CLIENT_ID:
-  origin: own
-  added: "set together with SERVICE_ROLES, as in the stub"
-environment.SERVICE_ROLES:
-  origin: own
-  added: "the form of the list, as in the stub"
-environment.TENANCY_GROUP_ID:
-  origin: own
-  added: "as in the stub"
-environment.SCRIPT_CLIENT_ID:
-  origin: own
-  added: "as in the stub"
-environment.SCRIPT_USER_ID:
-  origin: own
-  added: "as in the stub"
 reads.event.resource_server.identifier:
   origin: own
   added: "the field that tells which service a token is for"
@@ -110,16 +107,19 @@ writes.api.access.deny:
   added: "fixed sentences, the same for everyone who ends the same way"
 writes.log:
   origin: own
-  added: "one line about a failed call, so an outage can be told from a wrong setup"
+  added: "one line about a failed call or an unreadable SERVICES, so an outage can be told from a wrong setup"
 writes.nothing else:
   origin: own
   added: "no other effect"
+"exit-codes.unchanged: services unreadable":
+  origin: own
+  added: "nothing is written or refused, and a line is logged"
 "exit-codes.unchanged: another service":
   origin: own
-  added: "an unset SERVICE_AUDIENCE refuses nothing, as in the stub"
+  added: "an audience that isn't listed is left alone"
 "exit-codes.denied: secrets":
   origin: own
-  added: "everyone is refused, and the secrets at fault are named"
+  added: "everyone signing in to that service is refused, and the secrets or fields at fault are named"
 "exit-codes.unchanged: not known":
   origin: own
   added: "as in the stub"

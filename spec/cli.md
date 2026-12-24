@@ -3,8 +3,9 @@
 
 An Auth0 Action that asks the membership service who signed in and
 which tenancy groups they are in, and puts that into the access tokens
-of the one service it is installed for. Every other service's tokens
-pass through it unchanged.
+of every service listed in its settings. It is installed once per
+Auth0 tenant. Tokens for anything not listed pass through it
+unchanged.
 
 ## Usage
 
@@ -21,25 +22,26 @@ its next renewal. When the first handler shows the code form, Auth0
 pauses the login and runs the same Action's continue handler once the
 form is sent.
 
-The membership service needs the Credentials Exchange half too, for
-the credential this Action calls it with: `SERVICE_AUDIENCE` is then
-the membership service's own audience and `SCRIPT_CLIENT_ID` is this
-Action's `MEMBERSHIP_CLIENT_ID`. That half never calls the membership
-service, so nothing goes round in a loop.
+The membership service itself is not one of the services listed. Its
+own tokens come from auth0-membership-stub, whose Credentials Exchange
+half gives this Action's client, `MEMBERSHIP_CLIENT_ID`, the role
+`SCRIPT` there. Without it the membership service refuses this Action.
+The stub and this Action are bound side by side, and each leaves the
+other's tokens alone.
 
 Whoever installs it sees to these things the Action can't check:
 
-- The service's own schema declares the roles `CHAT` and `SCRIPT`,
-  and `SERVICE_ROLES` names every role it declares.
-- `CLAIM_NAMESPACE` and `SERVICE_AUDIENCE` are the very strings the
-  service's token check has as its `namespace` and `audience`. With
-  another audience every token is left unchanged, and nothing is
-  refused to show it.
+- Each service's own schema declares the roles `CHAT` and `SCRIPT`,
+  and its `roles` in `SERVICES` names every role it declares.
+- `CLAIM_NAMESPACE` is the very string every listed service's token
+  check has as its `namespace`, and a service's `audience` in
+  `SERVICES` is the one its token check has. With another audience its
+  tokens are left unchanged, and nothing is refused to show it.
 - `TOKEN_ISSUER` is the `iss` of the tokens the tenant issues, and
   the issuer the membership service knows people by. When people sign
   in through a custom domain, it is that domain. Changing it later
   makes everyone a stranger.
-- The app `ADMIN_UI_CLIENT_ID` names is used by the service's admin
+- The app an `adminUiClientId` names is used by that service's admin
   page and nothing else. Its callback addresses are that page's own,
   written out in full. Its allowed web origins and CORS origins are
   empty or that page's origin. Its only grant is authorization code
@@ -47,7 +49,7 @@ Whoever installs it sees to these things the Action can't check:
   looser app would let a sign-in elsewhere get every role.
 - The client `MEMBERSHIP_CLIENT_ID` names is authorized for the
   membership service's API alone, with its write scope alone, and is
-  not the service's own script credential.
+  not any service's own script credential.
 - Nothing else that runs while Auth0 issues a token writes a claim
   whose name starts with `CLAIM_NAMESPACE`.
 - No app has a multi-resource refresh token policy, and nothing on
@@ -74,9 +76,9 @@ Auth0 calls only those of the Action's own trigger.
 
 Auth0 Action secrets, read as `event.secrets.<NAME>`. A secret is set
 when it is a non-empty string. Values are used as given: nothing is
-trimmed or changed in case. "Both" means both triggers. Each trigger
-ignores the other's secrets, so both Actions may be given all of
-them. Only `MEMBERSHIP_CLIENT_SECRET` is truly secret.
+trimmed or changed in case. "Both" means both triggers. Credentials
+Exchange ignores the secrets of Post Login, so both Actions may be
+given all of them. Only `MEMBERSHIP_CLIENT_SECRET` is truly secret.
 
 An ID in wire form is a `WireId` of jwt-tenant-auth's contract. A web
 address here starts with `https://`. One that starts with
@@ -85,18 +87,60 @@ address here starts with `https://`. One that starts with
 | Variable | Required | Meaning | Serves |
 | --- | --- | --- | --- |
 | `CLAIM_NAMESPACE` | yes | Both. What the claim names start with, as jwt-tenant-auth's `Auth0ClaimsMapping` has it. Only checked to be set | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `SERVICE_AUDIENCE` | yes | Both. The API identifier of the one service the Action is installed for | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `SERVICES` | yes | Both. The services that use this Action, as a JSON list in the form given below | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `TOKEN_ISSUER` | yes | Post Login. The tenant's issuer: a web address with no path, ending in `/`. Sent as `issuer`, and `<TOKEN_ISSUER>oauth/token` is where the Action gets its own token | @spec(framework-runtime:requirements.memberships.one-sign-in) |
 | `MEMBERSHIP_SERVICE_URL` | yes | Post Login. The membership service's address: a web address with no path, with or without the `/` at the end | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `MEMBERSHIP_AUDIENCE` | yes | Post Login. The membership service's API identifier | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `MEMBERSHIP_AUDIENCE` | yes | Both. The membership service's API identifier. Credentials Exchange only checks that `SERVICES` doesn't list it | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `MEMBERSHIP_CLIENT_ID` | yes | Post Login. The client ID of the credential the Action calls the membership service with | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `MEMBERSHIP_CLIENT_SECRET` | yes | Post Login. That credential's client secret | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `CODE_FORM_ID` | no | Post Login. The Auth0 ID of the code form: letters, digits, `_` and `-`. Without it nobody is asked for a code, and someone without access is refused | @spec(framework-runtime:requirements.memberships.invited-people-only) |
-| `ADMIN_UI_CLIENT_ID` | with `SERVICE_ROLES` | Post Login. The client ID of the app the service's admin page signs in through | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `SERVICE_ROLES` | with `ADMIN_UI_CLIENT_ID` | Post Login. Every role the service declares, each once, with one space between them, such as `CHAT SCRIPT`. A role is a GraphQL name | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `TENANCY_GROUP_ID` | yes | Credentials Exchange. The script's fixed tenancy group, in wire form | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `SCRIPT_CLIENT_ID` | yes | Credentials Exchange. The client ID of the service's script credential | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `SCRIPT_USER_ID` | yes | Credentials Exchange. The internal user ID the script gets, in wire form | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+
+`SERVICES` holds one object per service. The IDs here are made up:
+
+    [
+      {
+        "audience": "https://service.example.test/mcp",
+        "adminUiClientId": "fake-admin-page-client",
+        "roles": ["CHAT", "SCRIPT"],
+        "script": {
+          "clientId": "fake-script-client",
+          "userId": "01jdq8m2k4t9v6x3c5b7n0p2r6",
+          "tenancyGroupId": "01jdq8m2k4t9v6x3c5b7n0p2r5"
+        }
+      }
+    ]
+
+- `SERVICES audience`: the service's API identifier, a non-empty
+  string. No two entries have the same one, and none has
+  `MEMBERSHIP_AUDIENCE`.
+  @spec(framework-runtime:requirements.memberships.current-groups-in-token)
+- `SERVICES adminUiClientId`: optional, and always together with
+  `roles`. The client ID of the app the service's admin page signs in
+  through, a non-empty string.
+  @spec(framework-runtime:requirements.memberships.current-groups-in-token)
+- `SERVICES roles`: every role the service declares, as a non-empty
+  list of GraphQL names, none listed twice.
+  @spec(framework-runtime:requirements.memberships.current-groups-in-token)
+- `SERVICES script`: optional. The service's script credential: its
+  `clientId`, a non-empty string, and the `userId` and
+  `tenancyGroupId` it gets, both in wire form.
+  @spec(framework-runtime:requirements.memberships.current-groups-in-token)
+
+An entry is at fault when a field in it is missing or not in this
+form, when it has a field not named here, or when a client ID in it is
+anywhere else in `SERVICES` too. Every entry that shares an audience
+or a client ID with another is at fault. A fault counts for its own
+service alone, and the other services go on working. An entry that
+isn't an object, or whose `audience` can't be read, belongs to no
+service that can be told, so its service's tokens are left unchanged.
+The one fault that reaches further is listing `MEMBERSHIP_AUDIENCE`:
+the Action's own token is then refused too, and every sign-in says to
+try again.
+
+Auth0 allows a secret 4096 characters. Written with no spaces and a
+55-character audience, an entry with everything in it takes about 290,
+so 13 services fit, or 26 with an admin page and no script. The Action
+doesn't check the length.
 
 ## Reads
 
@@ -104,7 +148,10 @@ Of the event, only these fields besides the secrets. Each comparison
 is exact.
 
 - `event.resource_server.identifier`: every handler. The token is for
-  the service only when this equals `SERVICE_AUDIENCE`.
+  a listed service only when this equals its `audience`. Everything
+  below about "the service" is about that entry of `SERVICES` and no
+  other, so one service's admin page app or script counts for nothing
+  in another's token.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `event.user.user_id`: Post Login. Sent as `subject`. The login is
   refused when it isn't a non-empty string.
@@ -129,9 +176,10 @@ is exact.
   a code.
   @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in)
 - `event.client.client_id`: in Post Login, the sign-in is the admin
-  page's only when this equals `ADMIN_UI_CLIENT_ID` and the protocol
-  is `oidc-basic-profile`. In Credentials Exchange, the credential
-  is the script's only when this equals `SCRIPT_CLIENT_ID`.
+  page's only when this equals the service's `adminUiClientId` and the
+  protocol is `oidc-basic-profile`. In Credentials Exchange, the
+  credential is the script's only when this equals the service's
+  `script.clientId`.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `event.transaction.protocol`: Post Login. `oidc-basic-profile` is
   Auth0's name for a sign-in by authorization code. With any other
@@ -151,7 +199,7 @@ is exact.
   @spec(framework-runtime:requirements.memberships.invited-people-only)
 - `membership-service resolveSignIn`: a `POST` of one JSON-RPC 2.0
   call to `<MEMBERSHIP_SERVICE_URL>/jsonrpc`, with the arguments
-  `audience` (`SERVICE_AUDIENCE`), `issuer`, `subject` and, when
+  `audience` (the service's), `issuer`, `subject` and, when
   there is one, `email` and `verifiedEmail`. Its answer is checked as
   below.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
@@ -189,17 +237,17 @@ the access token, through `api.accessToken.setCustomClaim`, the first
 three always together.
 
 - `<ns>user_id`: `userId` from the membership service, or
-  `SCRIPT_USER_ID` from Credentials Exchange.
+  `script.userId` from Credentials Exchange.
   @spec(framework-runtime:requirements.memberships.one-sign-in)
 - `<ns>tenants`: an object from each group's ID to the person's roles
-  there, which are the same in every group: every role in
-  `SERVICE_ROLES`, in its order, when the service's `role` for them is
-  `ADMIN` and the sign-in is the admin page's, and `["CHAT"]`
-  otherwise. From Credentials Exchange, `TENANCY_GROUP_ID` with
+  there, which are the same in every group: every role in the
+  service's `roles`, in their order, when the service's `role` for
+  them is `ADMIN` and the sign-in is the admin page's, and `["CHAT"]`
+  otherwise. From Credentials Exchange, `script.tenancyGroupId` with
   `["SCRIPT"]`.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
-- `<ns>default_tenant`: `defaultTenancyGroupId`, or `TENANCY_GROUP_ID`
-  from Credentials Exchange.
+- `<ns>default_tenant`: `defaultTenancyGroupId`, or
+  `script.tenancyGroupId` from Credentials Exchange.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `<ns>tenant_names`: an object from each group's ID to its name,
   as the membership service gives it. For display only. Left out
@@ -231,10 +279,11 @@ three always together.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `log`: one line, through `console.log`, when a sign-in is refused
   because the membership service or the Action's own token request
-  failed. It names the step and how it failed: an HTTP status, a
-  JSON-RPC code, or that it timed out, wasn't reached or answered
-  oddly. It never holds a code, an address, a name, an ID, a token
-  or a credential. Nothing parses it, and nothing else is logged.
+  failed, and whenever `SERVICES` as a whole can't be read. It names
+  the step and how it failed: an HTTP status, a JSON-RPC code, or that
+  it timed out, wasn't reached or answered oddly. It never holds a
+  code, an address, a name, an ID, a token, a credential or any part
+  of `SERVICES`. Nothing parses it, and nothing else is logged.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `nothing else`: no claim on the ID token, no scope added or
   removed, and no change to the user's profile or metadata.
@@ -249,9 +298,10 @@ with no spaces between its parts.
 
 | Code | Meaning | Serves |
 | --- | --- | --- |
-| `unchanged: another service` | `SERVICE_AUDIENCE` is not set, or the token is not for that service. Nothing is set, refused or called | @spec(framework-runtime:requirements.memberships.one-sign-in) |
-| `denied: secrets` | A secret the trigger needs is not set or not in the form Environment gives, or only one of `ADMIN_UI_CLIENT_ID` and `SERVICE_ROLES` is set. The reason names every secret at fault, whoever is asking | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `unchanged: not known` | Credentials Exchange only. The credential is not the script's | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `unchanged: services unreadable` | `SERVICES` is not set, isn't JSON, or isn't a list. No audience can then be told apart, and refusing would block every login on the tenant. So nothing is set, refused or called, for any token, and one line is logged. Every listed service refuses the unchanged token | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `unchanged: another service` | The token is for no audience in `SERVICES`. Nothing is set, refused, called or logged | @spec(framework-runtime:requirements.memberships.one-sign-in) |
+| `denied: secrets` | A shared secret the trigger needs is not set or not in the form Environment gives, or the service's own entry in `SERVICES` is at fault. The reason names every secret and every field of the entry at fault, whoever is asking. A fault in another service's entry changes nothing | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `unchanged: not known` | Credentials Exchange only. The credential is not the service's script, or the service has none. Another service's script is not known either | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `denied: identity` | Post Login. The user has no ID, or not exactly one identity | @spec(framework-runtime:requirements.memberships.one-sign-in) |
 | `denied: address not verified` | Post Login. An email-and-password login whose address isn't verified, whoever it is. The reason asks the person to verify the address and sign in again. The membership service isn't asked | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
 | `form shown` | `onExecutePostLogin` only. The answer is `InviteNeeded`, `CODE_FORM_ID` is set and the login is interactive, as Reads says. The login waits for the form | @spec(framework-runtime:requirements.memberships.invited-people-only) |

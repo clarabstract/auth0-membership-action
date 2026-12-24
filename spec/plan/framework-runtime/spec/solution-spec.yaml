@@ -7,7 +7,7 @@ components:
     action: build
     purpose: >
       Puts a person's tenancy groups, as the membership service gives
-      them, into the tokens of the service it is installed for
+      them, into the tokens of every service that uses it
     owns:
       - asking the membership service at each sign-in and renewal
       - asking someone without access to the service for an invite
@@ -17,8 +17,9 @@ components:
       - refusing a sign-in when the membership service can't answer
       - which of a service's roles an admin and a member get, through
         the admin UI's app and through any other
-      - the fixed tenancy group and the role SCRIPT for the service's
+      - the fixed tenancy group and the role SCRIPT for each service's
         script credential, without asking the membership service
+      - keeping one service's settings from giving anything for another
       - keeping its own credential for the membership service out of
         tokens, messages and logs
     does-not:
@@ -52,8 +53,6 @@ connections:
         which tenancy groups it is in there, with names
       - use an invite code, or a code for an existing account, for a
         sign-in
-      - add a sign-in to the account of another one the person has
-        just made
     contract-owner: components.membership-service
   action-adds-claims:
     from: components.auth0-membership-action
