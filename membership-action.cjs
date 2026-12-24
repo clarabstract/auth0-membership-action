@@ -1,8 +1,8 @@
 /**
  * Auth0 Action: asks the membership service who signed in and which
  * tenancy groups they are in, and puts that into the access tokens of every
- * service listed in the secret SERVICES. Install this whole file, unchanged, as two
- * Actions on the node22 runtime: one on post-login (v3), one on
+ * service listed in the secret SERVICES. Install this whole file, unchanged,
+ * as two Actions on the node22 runtime: one on post-login (v3), one on
  * credentials-exchange (v2). Auth0 calls only the handlers of the Action's
  * own trigger. README.md lists the secrets and what the installer must see to.
  *
@@ -48,13 +48,17 @@ const MAX_CACHED_BYTES = 4096;
 const MAX_CACHED_SECONDS = 24 * 60 * 60;
 // How long before a token expires it is no longer used.
 const TOKEN_MARGIN_SECONDS = 5 * 60;
+// A refused token younger than this isn't replaced, because a new one would be
+// refused as well, and the free plan has 1,000 a month.
+const REPLACE_REFUSED_AFTER_MS = 10 * 60 * 1000;
 
 // The JSON-RPC code of an error the service's schema declares.
 const DECLARED_ERROR = -32009;
 
 const REASONS = {
   identity: "This login can't be used here: Auth0 has linked it to another one, or didn't say which account it is.",
-  notVerified: 'Please verify your email address first, with the link in the email you were sent. Then sign in again.',
+  notVerified: "This account's email address hasn't been verified yet. Use the link in the email you were sent, then sign in again.",
+  noAddress: "This account has no email address, so it can't be used here. Please sign in another way.",
   inviteNeeded: 'You need an invite to use this service. Ask the person who runs it for one, then sign in again.',
   code: "That didn't let you in. You need an invite to use this service: sign in again to try another code, or ask the person who runs it for one.",
   tryAgain: "We couldn't check your access just now. Please try again shortly.",
@@ -81,8 +85,8 @@ const hasOnly = (object, names) => Object.keys(object).every((name) => names.inc
 /** The origin of a web address that has nothing after it but maybe a slash, or undefined. */
 function originOf(value) {
   if (!isSet(value) || !URL.canParse(value)) return undefined;
-  const { origin, protocol, hostname } = new URL(value);
-  if (protocol !== 'https:' && !(protocol === 'http:' && hostname === '127.0.0.1')) return undefined;
+  const { origin, protocol } = new URL(value);
+  if (protocol !== 'https:') return undefined;
   return value === origin || value === `${origin}/` ? origin : undefined;
 }
 
@@ -100,13 +104,14 @@ function listedServices(secrets) {
 const clientIdsOf = (entry) => [entry?.adminUiClientId, entry?.script?.clientId].filter((id) => id !== undefined);
 
 /** What is wrong with one entry, as [name, whether it is good]. `services` is the whole list it is in. */
-function serviceChecks(service, services, membershipAudience) {
+function serviceChecks(service, services, { MEMBERSHIP_AUDIENCE, MEMBERSHIP_CLIENT_ID }) {
   const { audience, adminUiClientId, roles, script } = service;
   const allClientIds = services.flatMap(clientIdsOf);
-  const isOwnClientId = (id) => isSet(id) && allClientIds.filter((other) => other === id).length === 1;
+  const isOwnClientId = (id) =>
+    isSet(id) && id !== MEMBERSHIP_CLIENT_ID && allClientIds.filter((other) => other === id).length === 1;
   const checks = [
     ['SERVICES', hasOnly(service, ['audience', 'adminUiClientId', 'roles', 'script'])],
-    ['SERVICES audience', audience !== membershipAudience && services.filter((s) => s?.audience === audience).length === 1],
+    ['SERVICES audience', audience !== MEMBERSHIP_AUDIENCE && services.filter((s) => s?.audience === audience).length === 1],
   ];
   // These two go together: a service without an admin page has neither.
   if (adminUiClientId !== undefined || roles !== undefined) {
@@ -145,8 +150,9 @@ function serviceOf(event, sharedChecks, deny) {
   const checks = [
     ['CLAIM_NAMESPACE', isSet(secrets.CLAIM_NAMESPACE)],
     ['MEMBERSHIP_AUDIENCE', isSet(secrets.MEMBERSHIP_AUDIENCE)],
+    ['MEMBERSHIP_CLIENT_ID', isSet(secrets.MEMBERSHIP_CLIENT_ID)],
     ...sharedChecks(secrets),
-    ...serviceChecks(service, services, secrets.MEMBERSHIP_AUDIENCE),
+    ...serviceChecks(service, services, secrets),
   ];
   const atFault = checks.filter(([, ok]) => !ok).map(([name]) => name);
   if (atFault.length === 0) return service;
@@ -159,7 +165,6 @@ function postLoginSecrets(secrets) {
   const checks = [
     ['TOKEN_ISSUER', originOf(secrets.TOKEN_ISSUER) !== undefined && secrets.TOKEN_ISSUER.endsWith('/')],
     ['MEMBERSHIP_SERVICE_URL', originOf(secrets.MEMBERSHIP_SERVICE_URL) !== undefined],
-    ['MEMBERSHIP_CLIENT_ID', isSet(secrets.MEMBERSHIP_CLIENT_ID)],
     ['MEMBERSHIP_CLIENT_SECRET', isSet(secrets.MEMBERSHIP_CLIENT_SECRET)],
   ];
   if (isSet(secrets.CODE_FORM_ID)) checks.push(['CODE_FORM_ID', /^[\w-]+$/.test(secrets.CODE_FORM_ID)]);
@@ -215,6 +220,13 @@ function ignoringFailure(useCache) {
 
 const cacheKey = (secrets) => `membership-token:${secrets.MEMBERSHIP_CLIENT_ID}`;
 
+/** The cached token and when it was asked for, or undefined. */
+function cachedServiceToken(secrets, cache) {
+  const cached = ignoringFailure(() => cache.get(cacheKey(secrets))?.value);
+  const [, askedAt, token] = /^(\d+) ([!-~]+)$/.exec(isSet(cached) ? cached : '') ?? [];
+  return token === undefined ? undefined : { token, askedAt: Number(askedAt) };
+}
+
 async function newServiceToken(secrets, cache, signal) {
   const step = 'the token request';
   const { status, answer } = await postJson(
@@ -236,8 +248,9 @@ async function newServiceToken(secrets, cache, signal) {
 
   // Not a number, and so not cached, when expires_in is missing.
   const seconds = Math.min(Number(answer.expires_in ?? NaN) - TOKEN_MARGIN_SECONDS, MAX_CACHED_SECONDS);
-  if (seconds > 0 && token.length <= MAX_CACHED_BYTES) {
-    ignoringFailure(() => cache.set(cacheKey(secrets), token, { ttl: Math.floor(seconds * 1000) }));
+  const cached = `${Date.now()} ${token}`;
+  if (seconds > 0 && cached.length <= MAX_CACHED_BYTES) {
+    ignoringFailure(() => cache.set(cacheKey(secrets), cached, { ttl: Math.floor(seconds * 1000) }));
   }
   return token;
 }
@@ -254,13 +267,11 @@ async function askMemberships({ method, params, refusals }, secrets, cache) {
   const callWith = (token) => postJson(method, url, call, { authorization: `Bearer ${token}` }, signal);
   const oddAnswer = () => new CallFailed(`${method} got an odd answer`);
 
-  const cached = ignoringFailure(() => cache.get(cacheKey(secrets))?.value);
-  let reply = await callWith(isSet(cached) ? cached : await newServiceToken(secrets, cache, signal));
-  if (reply.status === 401) {
+  const cached = cachedServiceToken(secrets, cache);
+  let reply = await callWith(cached?.token ?? (await newServiceToken(secrets, cache, signal)));
+  if (reply.status === 401 && cached !== undefined && Date.now() - cached.askedAt >= REPLACE_REFUSED_AFTER_MS) {
     ignoringFailure(() => cache.delete(cacheKey(secrets)));
     reply = await callWith(await newServiceToken(secrets, cache, signal));
-    // So that the next sign-in doesn't start with a token that was just refused.
-    if (reply.status === 401) ignoringFailure(() => cache.delete(cacheKey(secrets)));
   }
 
   const { status, answer } = reply;
@@ -314,9 +325,8 @@ function isAdminPageSignIn(event, { adminUiClientId: clientId }) {
 
 /** Whether a person is there to fill in a form. */
 function isInteractive(event, api) {
-  // Auth0 gives the first as a list and the second as sent, separated by spaces.
-  const prompts = [event.transaction?.prompt, event.request?.query?.prompt].flat().filter(isSet).flatMap((p) => p.split(' '));
-  return event.transaction?.protocol === CODE_SIGN_IN && !prompts.includes('none') && api.redirect.canRedirect() === true;
+  // Auth0 gives false for a refresh and for prompt=none.
+  return event.transaction?.protocol === CODE_SIGN_IN && api.redirect.canRedirect() === true;
 }
 
 function membershipClaims(event, service, { userId, role, tenancyGroups, defaultTenancyGroupId }) {
@@ -339,8 +349,7 @@ function membershipClaims(event, service, { userId, role, tenancyGroups, default
  *   Undefined refuses the login as a refused code does.
  * - onRefusal: ends the login when the answer is one of those errors
  */
-async function addTenancyGroups(event, api, { questionFor, onRefusal }) {
-  const deny = (reason) => api.access.deny(reason);
+async function addTenancyGroups(event, api, deny, { questionFor, onRefusal }) {
   const service = serviceOf(event, postLoginSecrets, deny);
   if (service === undefined) return;
 
@@ -350,8 +359,8 @@ async function addTenancyGroups(event, api, { questionFor, onRefusal }) {
     return;
   }
   const [identity] = user.identities;
-  if (identity?.provider === EMAIL_AND_PASSWORD && user.email_verified !== true) {
-    deny(REASONS.notVerified);
+  if (identity?.provider === EMAIL_AND_PASSWORD && !(isSet(user.email) && user.email_verified === true)) {
+    deny(isSet(user.email) ? REASONS.notVerified : REASONS.noAddress);
     return;
   }
   const question = questionFor(describeSignIn(event, service, identity));
@@ -360,23 +369,33 @@ async function addTenancyGroups(event, api, { questionFor, onRefusal }) {
     return;
   }
 
-  let answer;
+  const answer = await askMemberships(question, event.secrets, api.cache);
+  if (answer.refusal !== undefined) onRefusal(answer.refusal);
+  else setClaims(api, membershipClaims(event, service, answer.signIn), deny);
+}
+
+/**
+ * Wraps a handler so that whatever goes wrong in it refuses the request,
+ * because Auth0 doesn't document what it does when a handler throws.
+ * `denyWith` is how the trigger refuses.
+ */
+const refusingFailures = (denyWith, handle) => async (event, api) => {
+  const deny = (reason) => denyWith(api, reason);
   try {
-    answer = await askMemberships(question, event.secrets, api.cache);
+    await handle(event, api, deny);
   } catch (error) {
     // Only a CallFailed has a message that is safe to log.
     console.log(`Membership Action: ${error instanceof CallFailed ? error.message : 'unexpected failure'}.`);
     deny(REASONS.tryAgain);
-    return;
   }
-  if (answer.refusal !== undefined) onRefusal(answer.refusal, deny);
-  else setClaims(api, membershipClaims(event, service, answer.signIn), deny);
-}
+};
+const denyLogin = (api, reason) => api.access.deny(reason);
+const denyTokenRequest = (api, reason) => api.access.deny('server_error', reason);
 
-exports.onExecutePostLogin = async (event, api) => {
-  await addTenancyGroups(event, api, {
+exports.onExecutePostLogin = refusingFailures(denyLogin, async (event, api, deny) => {
+  await addTenancyGroups(event, api, deny, {
     questionFor: (signIn) => ({ method: 'resolveSignIn', params: signIn, refusals: ['InviteNeeded'] }),
-    onRefusal: ({ existingAccountProvider: provider }, deny) => {
+    onRefusal: ({ existingAccountProvider: provider }) => {
       const formId = event.secrets.CODE_FORM_ID;
       if (!isSet(formId) || !isInteractive(event, api)) {
         deny(provider === null ? REASONS.inviteNeeded : signInThatWay(provider));
@@ -389,12 +408,12 @@ exports.onExecutePostLogin = async (event, api) => {
       api.prompt.render(formId, { vars: { explanation } });
     },
   });
-};
+});
 
 // Auth0 runs this once the form is sent. The login was in the person's browser
 // meanwhile, so nothing is taken over from before: every check runs again.
-exports.onContinuePostLogin = async (event, api) => {
-  await addTenancyGroups(event, api, {
+exports.onContinuePostLogin = refusingFailures(denyLogin, async (event, api, deny) => {
+  await addTenancyGroups(event, api, deny, {
     questionFor: (signIn) => {
       const formId = event.secrets.CODE_FORM_ID;
       if (!isSet(formId) || event.prompt?.id !== formId) return undefined;
@@ -404,13 +423,13 @@ exports.onContinuePostLogin = async (event, api) => {
       return { method: 'useSignInCode', params: { ...signIn, code }, refusals: ['InviteNeeded', 'CodeRefused'] };
     },
     // The form isn't shown again: Auth0 documents one form per Action, and
-    // signing in again for each try slows down guessing.
-    onRefusal: ({ existingAccountProvider: provider }, deny) => deny(provider === null ? REASONS.code : signInThatWay(provider)),
+    // signing in again for each try slows down guessing. The reason is the
+    // same whatever the service says, so it tells nothing about the code.
+    onRefusal: () => deny(REASONS.code),
   });
-};
+});
 
-exports.onExecuteCredentialsExchange = async (event, api) => {
-  const deny = (reason) => api.access.deny('server_error', reason);
+exports.onExecuteCredentialsExchange = refusingFailures(denyTokenRequest, async (event, api, deny) => {
   const service = serviceOf(event, () => [], deny);
   if (service?.script === undefined) return;
   const { clientId, userId, tenancyGroupId } = service.script;
@@ -422,4 +441,4 @@ exports.onExecuteCredentialsExchange = async (event, api) => {
     [`${namespace}default_tenant`]: tenancyGroupId,
   };
   setClaims(api, claims, deny);
-};
+});

@@ -2,19 +2,10 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
 import { AUTH0_CLAIM_SUFFIXES, createTokenCheck, type TokenCheck } from 'jwt-tenant-auth';
 import { startLocalIssuer, type LocalIssuer } from 'jwt-tenant-auth/local-issuer';
-
-type Handler = (event: unknown, api: unknown) => Promise<void>;
-type Json = Record<string, any>;
-const FILE = new URL('../membership-action.cjs', import.meta.url);
-const action = createRequire(import.meta.url)(fileURLToPath(FILE)) as Record<string, Handler>;
-const LOGIN = 'onExecutePostLogin';
-const CONTINUE = 'onContinuePostLogin';
-const EXCHANGE = 'onExecuteCredentialsExchange';
+import { action, CONTINUE, EXCHANGE, fakeCache, FILE, LOGIN, run, type Json } from './support/run-action.ts';
 
 // Every value here is made up.
 const NAMESPACE = 'https://claims.example.test/';
@@ -59,9 +50,13 @@ interface Reply {
   text?: string;
   headers?: Record<string, string>;
   hang?: boolean;
+  /** Sends the headers and the start of a body, and never the rest. */
+  stall?: boolean;
 }
 let server: Server;
-let base: string;
+// The Action takes https addresses alone, so its calls to this one go to the local server.
+const base = 'https://fake-tenant.example.test';
+const realFetch = globalThis.fetch;
 let calls: { path: string; authorization?: string; contentType?: string; body: Json }[];
 let answers: ((call: Json) => Reply)[];
 let tokenAnswers: (() => Reply)[];
@@ -84,12 +79,15 @@ before(async () => {
     const reply = req.url === '/oauth/token' ? (tokenAnswers.shift() ?? token)() : (answers.shift() ?? result(MEMBER))(body);
     if (reply.hang) return;
     res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', ...reply.headers });
+    if (reply.stall) return void res.write('{"jsonrpc":');
     res.end(reply.text ?? JSON.stringify(reply.body ?? {}));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  globalThis.fetch = (url, init) => realFetch(String(url).replace(base, local), init);
 });
 after(() => {
+  globalThis.fetch = realFetch;
   server.closeAllConnections();
   server.close();
 });
@@ -138,49 +136,6 @@ const asScript = (over: Json = {}, secrets: Json = {}) => eventWith({ client: { 
 const REFRESH = { transaction: { protocol: 'oauth2-refresh-token' }, request: { query: {} } };
 const ON_ADMIN_PAGE = { client: { client_id: ADMIN_CLIENT } };
 
-function fakeCache() {
-  const entries = new Map<string, { value: string; ttl: number }>();
-  return {
-    entries,
-    get: (key: string) => entries.get(key),
-    set: (key: string, value: string, { ttl }: { ttl: number }) => {
-      entries.set(key, { value, ttl });
-      return { type: 'success' };
-    },
-    delete: (key: string) => void entries.delete(key),
-  };
-}
-
-/** Runs a handler with an `api` that has only the calls the contract allows, and keeps what it logs. */
-async function run(name: string, event: unknown, { cache = fakeCache() as Json, canRedirect = true } = {}) {
-  const claims: Json = {};
-  const denials: string[][] = [];
-  const renders: unknown[][] = [];
-  const logs: string[] = [];
-  const only = (path: string, members: Json) =>
-    new Proxy(members, {
-      get(target, key) {
-        assert.ok(Object.hasOwn(target, key), `used ${path}.${String(key)}`);
-        return target[key as string];
-      },
-    });
-  const api = only('api', {
-    accessToken: only('api.accessToken', { setCustomClaim: (claim: string, value: unknown) => void (claims[claim] = value) }),
-    access: only('api.access', { deny: (...args: string[]) => void denials.push(args) }),
-    prompt: only('api.prompt', { render: (...args: unknown[]) => void renders.push(args) }),
-    redirect: only('api.redirect', { canRedirect: () => canRedirect }),
-    cache,
-  });
-  const log = console.log;
-  console.log = (...args: unknown[]) => void logs.push(args.join(' '));
-  try {
-    await action[name](event, api);
-  } finally {
-    console.log = log;
-  }
-  return { claims, denials, renders, logs };
-}
-
 type Outcome = Awaited<ReturnType<typeof run>>;
 
 function assertUnchanged(outcome: Outcome) {
@@ -201,6 +156,14 @@ function reasonOf({ claims, denials, renders, logs }: Outcome, logged = 0): stri
   for (const text of [...logs, ...denials[0]]) assertLeaksNothing(text);
   return denials[0].at(-1)!;
 }
+
+/** A cache with a token the Action asked for some minutes ago. */
+function cacheHolding(token: string, minutes: number) {
+  const cache = fakeCache();
+  cache.set('membership-token:fake-membership-client', `${Date.now() - minutes * 60_000} ${token}`, { ttl: 1000 });
+  return cache;
+}
+const cachedToken = (cache: ReturnType<typeof fakeCache>) => [...cache.entries.values()].map(({ value }) => value.split(' ')[1]);
 
 const TRY_AGAIN = /try again shortly/;
 const claim = (outcome: Outcome, suffix: string) => outcome.claims[NAMESPACE + suffix];
@@ -297,7 +260,18 @@ describe('Post Login: who is asked about', () => {
     for (const email_verified of [false, undefined, 'true']) {
       const user = login('auth0', { email_verified });
       for (const [name, event] of [[LOGIN, eventWith({ user })], [LOGIN, eventWith({ user, ...REFRESH })], [CONTINUE, sentForm({ user })]] as const) {
-        assert.match(reasonOf(await run(name, event)), /verify your email address/);
+        assert.match(reasonOf(await run(name, event)), /hasn't been verified yet/);
+      }
+    }
+    assert.deepEqual(calls, []);
+  });
+
+  it('refuses a password account with no address, without speaking of verifying one', async () => {
+    for (const over of [{ email: undefined }, { email: '', email_verified: false }]) {
+      for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
+        const reason = reasonOf(await run(name, event({ user: login('auth0', over) })));
+        assert.match(reason, /has no email address/);
+        assert.doesNotMatch(reason, /verif|link/);
       }
     }
     assert.deepEqual(calls, []);
@@ -390,23 +364,21 @@ describe('Post Login: when it needs a code', () => {
     ['windowslive', 'Microsoft'],
     ['<b>fake-provider</b>', 'another provider'],
   ]) {
-    it(`says that the account signs in with ${name}, on the form and without it`, async () => {
-      answers = [inviteNeeded(provider), inviteNeeded(provider), inviteNeeded(provider)];
+    it(`says that the account signs in with ${name}, on the form and without it, but not after a code`, async () => {
+      answers = [inviteNeeded(provider), inviteNeeded(provider), inviteNeeded(provider), inviteNeeded()];
       const shown = await run(LOGIN, eventWith());
       const explanation = (shown.renders[0][1] as Json).vars.explanation as string;
       const wanted = `You already have an account here that signs in with ${name}. Sign in that way instead.`;
       assert.ok(explanation.startsWith(wanted));
       assert.match(explanation, /invite won't work/);
       assert.equal(reasonOf(await run(LOGIN, eventWith(REFRESH))), wanted);
-      assert.equal(reasonOf(await run(CONTINUE, sentForm())), wanted);
+      assert.equal(reasonOf(await run(CONTINUE, sentForm())), reasonOf(await run(CONTINUE, sentForm())));
     });
   }
 
   const notInteractive: [string, Json, Json, boolean][] = [
     ['a refresh', REFRESH, {}, true],
-    ['prompt=none in the transaction', { transaction: { protocol: 'oidc-basic-profile', prompt: ['none'] } }, {}, true],
-    ['prompt=none in the request', { request: { query: { prompt: 'none' } } }, {}, true],
-    ['a login that can take no redirect', {}, {}, false],
+    ['a login that can take no redirect, as with prompt=none', {}, {}, false],
     ['a password grant', { transaction: { protocol: 'oauth2-password' } }, {}, true],
     ['a token exchange', { transaction: { protocol: 'oauth2-token-exchange' } }, {}, true],
     ['no protocol', { transaction: undefined }, {}, true],
@@ -436,7 +408,7 @@ describe('Post Login: after the form', () => {
 
   it('refuses with one reason, whatever is wrong with the code, and shows no second form', async () => {
     const reasons = new Set<string>();
-    for (const answer of [declared({ __typename: 'CodeRefused', message: 'No.' }), inviteNeeded()]) {
+    for (const answer of [declared({ __typename: 'CodeRefused', message: 'No.' }), inviteNeeded(), inviteNeeded('google-oauth2')]) {
       answers = [answer];
       reasons.add(reasonOf(await run(CONTINUE, sentForm())));
     }
@@ -510,7 +482,7 @@ describe('Post Login: when the membership service fails', () => {
   });
 
   it("refuses when the service can't be reached", async () => {
-    const event = eventWith({}, { MEMBERSHIP_SERVICE_URL: 'http://127.0.0.1:1' });
+    const event = eventWith({}, { MEMBERSHIP_SERVICE_URL: 'https://127.0.0.1:1' });
     assert.match(reasonOf(await run(LOGIN, event), 1), TRY_AGAIN);
   });
 
@@ -528,15 +500,37 @@ describe('Post Login: when the membership service fails', () => {
   }
 
   it('gives up 10 seconds after it starts, the second try included', { timeout: 14_000 }, async () => {
-    tokenAnswers = [() => ({ body: { access_token: 'fake-token-old', expires_in: 86400 } }), () => ({ hang: true })];
+    tokenAnswers = [() => ({ hang: true })];
     answers = [() => ({ status: 401 })];
     const start = performance.now();
-    const outcome = await run(LOGIN, eventWith());
+    const outcome = await run(LOGIN, eventWith(), { cache: cacheHolding('fake-token-old', 10) });
     const took = performance.now() - start;
     assert.match(reasonOf(outcome, 1), TRY_AGAIN);
     assert.match(outcome.logs[0], /timed out/);
     assert.ok(took > 9_500 && took < 11_500, `${took} ms`);
   });
+});
+
+describe('Post Login: when a body stalls', () => {
+  const timeout = AbortSignal.timeout;
+  let budgets: number[];
+  // The 10 seconds themselves are waited out above.
+  before(() => void (AbortSignal.timeout = (ms) => (budgets.push(ms), timeout(300))));
+  after(() => void (AbortSignal.timeout = timeout));
+
+  for (const [what, prepare] of [
+    ['the token request', () => void (tokenAnswers = [() => ({ stall: true })])],
+    ['the membership service', () => void (answers = [() => ({ stall: true })])],
+  ] as [string, () => void][]) {
+    it(`gives up on ${what} in time`, { timeout: 5_000 }, async () => {
+      budgets = [];
+      prepare();
+      const outcome = await run(LOGIN, eventWith());
+      assert.match(reasonOf(outcome, 1), TRY_AGAIN);
+      assert.match(outcome.logs[0], /timed out/);
+      assert.deepEqual(budgets, [10_000]);
+    });
+  }
 });
 
 describe('Post Login: its own token', () => {
@@ -555,7 +549,7 @@ describe('Post Login: its own token', () => {
   for (const [what, body] of [
     ['expires within 5 minutes', { access_token: 'fake-token', expires_in: 300 }],
     ["doesn't say when it expires", { access_token: 'fake-token' }],
-    ['is over 4096 bytes', { access_token: 'f'.repeat(4097), expires_in: 86400 }],
+    ['is over 4096 bytes with its time', { access_token: 'f'.repeat(4090), expires_in: 86400 }],
   ] as [string, Json][]) {
     it(`is used but not cached when it ${what}`, async () => {
       const cache = fakeCache();
@@ -572,26 +566,55 @@ describe('Post Login: its own token', () => {
     assert.equal([...cache.entries.values()][0].ttl, 24 * 60 * 60 * 1000);
   });
 
-  it('is dropped on a 401 and fetched again, once', async () => {
-    for (const [name, event] of [[LOGIN, eventWith()], [CONTINUE, sentForm()]] as const) {
-      const cache = fakeCache();
-      await run(LOGIN, eventWith(), { cache });
+  it('is replaced when it was cached 10 minutes ago and is refused', async () => {
+    for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
+      const cache = cacheHolding('fake-token-old', 10);
       calls = [];
+      tokensIssued = 0;
       answers = [() => ({ status: 401 })];
-      const outcome = await run(name, event, { cache });
-      assert.equal(claim(outcome, 'user_id'), USER);
-      assert.deepEqual(calls.map((c) => c.path), ['/jsonrpc', '/oauth/token', '/jsonrpc']);
-      assert.notEqual(calls[0].authorization, calls[2].authorization);
-      assert.equal(`Bearer ${[...cache.entries.values()][0].value}`, calls[2].authorization);
+      assert.equal(claim(await run(name, event(), { cache }), 'user_id'), USER);
+      assert.deepEqual(calls.map((c) => c.authorization ?? c.path), ['Bearer fake-token-old', '/oauth/token', 'Bearer fake-token-1']);
+      assert.deepEqual(cachedToken(cache), ['fake-token-1']);
     }
   });
 
-  it('refuses after a second 401, and keeps no token', async () => {
+  it('is asked for once however many log in while the service refuses every token', async () => {
     const cache = fakeCache();
-    answers = [() => ({ status: 401 }), () => ({ status: 401 })];
-    assert.match(reasonOf(await run(LOGIN, eventWith(), { cache }), 1), TRY_AGAIN);
-    assert.equal(serviceCalls().length, 2);
-    assert.equal(cache.entries.size, 0);
+    answers = Array(6).fill(() => ({ status: 401 }));
+    for (const _ of [1, 2, 3]) {
+      assert.match(reasonOf(await run(LOGIN, eventWith(), { cache }), 1), TRY_AGAIN);
+      assert.match(reasonOf(await run(CONTINUE, sentForm(), { cache }), 1), TRY_AGAIN);
+    }
+    assert.equal(tokenCalls().length, 1);
+    assert.equal(serviceCalls().length, 6);
+    // The same token works as soon as the service takes it.
+    assert.equal(claim(await run(LOGIN, eventWith(), { cache }), 'user_id'), USER);
+    assert.equal(tokenCalls().length, 1);
+  });
+
+  it('is replaced once, not twice, when the new one is refused too, and the new one is kept', async () => {
+    const cache = cacheHolding('fake-token-old', 60);
+    answers = Array(3).fill(() => ({ status: 401 }));
+    for (const _ of [1, 2]) assert.match(reasonOf(await run(LOGIN, eventWith(), { cache }), 1), TRY_AGAIN);
+    assert.equal(tokenCalls().length, 1);
+    assert.equal(serviceCalls().length, 3);
+    assert.deepEqual(cachedToken(cache), ['fake-token-1']);
+  });
+
+  it('is asked for once in a run whose cache keeps nothing', async () => {
+    answers = [() => ({ status: 401 })];
+    assert.match(reasonOf(await run(LOGIN, eventWith()), 1), TRY_AGAIN);
+    assert.equal(tokenCalls().length, 1);
+    assert.equal(serviceCalls().length, 1);
+  });
+
+  it('is asked for anew when the cache holds something odd', async () => {
+    for (const value of ['fake-token', ' fake', '12 a\nb', 7]) {
+      calls = [];
+      const cache = { ...fakeCache(), get: () => ({ value }) };
+      assert.equal(claim(await run(LOGIN, eventWith(), { cache }), 'user_id'), USER);
+      assert.equal(tokenCalls().length, 1);
+    }
   });
 
   it('is fetched each time when the cache fails', async () => {
@@ -640,11 +663,12 @@ describe('every handler', () => {
     ...['CLAIM_NAMESPACE', 'MEMBERSHIP_AUDIENCE', 'MEMBERSHIP_CLIENT_ID', 'MEMBERSHIP_CLIENT_SECRET'].map(
       (secret): [string, string, unknown[]] => [LOGIN, secret, [undefined, '', 7]],
     ),
-    [LOGIN, 'TOKEN_ISSUER', [undefined, 'https://fake.example.test', 'http://fake.example.test/', 'https://fake.example.test/x/', 'https://u:p@fake.example.test/', 'fake']],
-    [LOGIN, 'MEMBERSHIP_SERVICE_URL', [undefined, 'http://fake.example.test', 'https://fake.example.test/jsonrpc', 'https://fake.example.test?x', 'http://localhost']],
+    [LOGIN, 'TOKEN_ISSUER', [undefined, 'https://fake.example.test', 'http://127.0.0.1:1/', 'http://fake.example.test/', 'https://fake.example.test/x/', 'https://u:p@fake.example.test/', 'fake']],
+    [LOGIN, 'MEMBERSHIP_SERVICE_URL', [undefined, 'http://fake.example.test', 'https://fake.example.test/jsonrpc', 'https://fake.example.test?x', 'http://127.0.0.1:1']],
     [LOGIN, 'CODE_FORM_ID', ['fake form', 'fake\n']],
     [EXCHANGE, 'CLAIM_NAMESPACE', [undefined, '']],
     [EXCHANGE, 'MEMBERSHIP_AUDIENCE', [undefined, '']],
+    [EXCHANGE, 'MEMBERSHIP_CLIENT_ID', [undefined, '']],
   ];
   for (const [name, secret, values] of atFault) {
     it(`${name} refuses everyone when ${secret} is missing or malformed, naming it alone`, async () => {
@@ -662,10 +686,33 @@ describe('every handler', () => {
     assert.match(reasonOf(await run(LOGIN, event), 1), TRY_AGAIN);
   });
 
+  it('refuses with "try again" when anything in it throws, and logs none of it', async () => {
+    const fail = () => {
+      throw new Error(`secret detail ${CODE}`);
+    };
+    const throwing: [string, Json, Json][] = [
+      [LOGIN, eventWith(), { accessToken: { setCustomClaim: fail } }],
+      [CONTINUE, sentForm(), { accessToken: { setCustomClaim: fail } }],
+      [EXCHANGE, asScript(), { accessToken: { setCustomClaim: fail } }],
+      [LOGIN, eventWith(), { redirect: { canRedirect: fail } }],
+      [LOGIN, eventWith(), { prompt: { render: fail } }],
+      [LOGIN, Object.defineProperty(eventWith(), 'user', { get: fail }), {}],
+      [CONTINUE, Object.defineProperty(sentForm(), 'prompt', { get: fail }), {}],
+      [EXCHANGE, Object.defineProperty(asScript(), 'client', { get: fail }), {}],
+    ];
+    for (const [name, event, api] of throwing) {
+      answers = api.redirect || api.prompt ? [inviteNeeded()] : [];
+      const outcome = await run(name, event, { api });
+      assert.match(reasonOf(outcome, 1), TRY_AGAIN);
+      assert.deepEqual(outcome.logs, ['Membership Action: unexpected failure.']);
+      assert.equal(outcome.denials[0].length, name === EXCHANGE ? 2 : 1);
+    }
+  });
+
   it("each trigger works without what only the other needs", async () => {
     const outcome = await run(LOGIN, eventWith({}, listing({ audience: AUDIENCE })));
     assert.equal(claim(outcome, 'user_id'), USER);
-    const secrets = { CLAIM_NAMESPACE: NAMESPACE, MEMBERSHIP_AUDIENCE, ...listing(SERVICE) };
+    const secrets = { CLAIM_NAMESPACE: NAMESPACE, MEMBERSHIP_AUDIENCE, MEMBERSHIP_CLIENT_ID: 'fake-membership-client', ...listing(SERVICE) };
     assert.equal(claim(await run(EXCHANGE, { ...asScript(), secrets }), 'user_id'), SCRIPT_USER);
   });
 });
@@ -738,6 +785,20 @@ describe('SERVICES', () => {
         assert.match(reasonOf(await run(name, event(onOther, secrets))), new RegExp(`malformed: SERVICES ${otherNamed}\\.$`));
       }
       assert.equal(claim(await run(LOGIN, eventWith({ resource_server: { identifier: third.audience } }, secrets)), 'user_id'), USER);
+    }
+  });
+
+  it("refuses the Action's own client ID in either field, for that service alone", async () => {
+    const clientId = 'fake-membership-client';
+    for (const [entry, named] of [
+      [{ ...SERVICE, adminUiClientId: clientId }, 'adminUiClientId'],
+      [{ ...SERVICE, script: { ...SCRIPT, clientId } }, 'script'],
+    ] as [Json, string][]) {
+      const secrets = listing(entry, OTHER_SERVICE);
+      for (const [name, event] of HANDLERS) {
+        assert.match(reasonOf(await run(name, event({ client: { client_id: clientId } }, secrets))), new RegExp(`malformed: SERVICES ${named}\\.$`));
+      }
+      assert.equal(claim(await run(EXCHANGE, eventWith(otherScript, secrets)), 'default_tenant'), CABIN);
     }
   });
 
