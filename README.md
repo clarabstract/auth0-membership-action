@@ -4,8 +4,7 @@
 
 > **Status: vibecoded, not reviewed, contract not approved.** Written by
 > Claude, an AI coding agent; no human has read the contract or the code. It
-> has never run inside a real Auth0 tenant or against the real membership
-> service. Details in [AI-DECLARATION.md](AI-DECLARATION.md).
+> has never run inside a real Auth0 tenant. Details in [AI-DECLARATION.md](AI-DECLARATION.md).
 
 Auth0 Action code, installed once per Auth0 tenant for all of our services.
 Each time Auth0 issues a token for a service listed in its settings, at a
@@ -30,10 +29,10 @@ The contract is [spec/cli.md](spec/cli.md).
 | An admin of the service, signing in by authorization code through the admin page's app | the same, with every role the service declares in each group. A renewal gives `CHAT` |
 | Someone without access, in a browser | the code form. A good code lets them in at once, a bad one ends the sign-in |
 | Someone without access, at a renewal, a silent sign-in, or with no form set up | a refusal that says an invite is needed |
-| Someone whose verified address belongs to an account that signs in another way | "You already have an account here that signs in with Google. Sign in that way instead.", above the code field when there is a form |
-| An email-and-password account whose address isn't verified | a refusal that asks them to verify it, before the membership service is asked |
+| Someone whose verified address belongs to an account that signs in another way | "You already have an account here that signs in with Google. Sign in that way instead.", above the code field when there is a form. Once a code is typed, a refusal says the same whatever the reason |
+| An email-and-password account whose address isn't verified, or that has none | a refusal that says so, before the membership service is asked |
 | A login that Auth0 has linked to another one | a refusal |
-| Anyone, while the membership service is down, slow (10 seconds for everything) or answers oddly | a refusal that says to try again shortly |
+| Anyone, while the membership service is down, slow (10 seconds for everything) or answers oddly, or when anything in the Action throws | a refusal that says to try again shortly |
 | A service's script, by client credentials | its one fixed group with the role `SCRIPT`, without asking the membership service |
 | One service's admin page app or script, with a token for another service | nothing extra: `CHAT` for the admin, and no claims for the script |
 
@@ -42,8 +41,8 @@ still over, the sign-in is refused.
 
 ## Secrets
 
-Set as Auth0 Action secrets. Both Actions may be given all of them. Only
-`MEMBERSHIP_CLIENT_SECRET` is truly secret; the rest is configuration. The
+Set as Auth0 Action secrets. Only `MEMBERSHIP_CLIENT_SECRET` is truly secret;
+give it to the Post Login Action alone. The rest is configuration. The
 examples are made up.
 
 | Secret | Needed by | What it is | Example |
@@ -53,7 +52,7 @@ examples are made up.
 | `TOKEN_ISSUER` | Post Login | The tenant's issuer, `https://`, ending in `/` | `https://fake-tenant.example.test/` |
 | `MEMBERSHIP_SERVICE_URL` | Post Login | The membership service's address, `https://`, no path | `https://membership.example.test` |
 | `MEMBERSHIP_AUDIENCE` | both | The membership service's API identifier | `https://membership.example.test/mcp` |
-| `MEMBERSHIP_CLIENT_ID` | Post Login | The machine-to-machine app this Action uses | `fake-membership-client` |
+| `MEMBERSHIP_CLIENT_ID` | both | The machine-to-machine app this Action uses | `fake-membership-client` |
 | `MEMBERSHIP_CLIENT_SECRET` | Post Login | **Secret.** That app's client secret | |
 | `CODE_FORM_ID` | Post Login, optional | The form's ID. Without it nobody is asked for a code | `ap_fakeForm123` |
 
@@ -92,7 +91,7 @@ What a mistake does:
 | --- | --- |
 | A shared secret is missing or malformed | Every listed service's sign-ins are refused, and the reason names the secret |
 | A fault in one entry | That service's sign-ins are refused, and the reason names the field. The other services work |
-| An audience twice, or a client ID used twice anywhere in the list | The same, for each service involved |
+| An audience twice, a client ID used twice anywhere in the list, or `MEMBERSHIP_CLIENT_ID` in it | The same, for each service involved |
 | `MEMBERSHIP_AUDIENCE` is listed | The membership service refuses everyone, this Action included, so every sign-in says to try again |
 | `SERVICES` isn't a JSON list | Nothing is written or refused, because the Action can't tell which tokens are its own. Every service refuses its tokens, and each run logs one line |
 | A service isn't listed, or its audience is misspelt | Its tokens are left unchanged, so it refuses them. Nothing is logged |
@@ -114,7 +113,8 @@ No reason or log line ever holds a secret's value.
 3. **The two Actions, once for the tenant.** One with the trigger Login / Post
    Login (v3) bound into the Login flow, one with Credentials Exchange (v2)
    bound into Machine to Machine, both on Node 22. Paste
-   `membership-action.cjs` into both, add the secrets, deploy. They run beside
+   `membership-action.cjs` into both, give each the secrets the table says it
+   needs, deploy. They run beside
    the membership service's stub. If a listed service has a stub of its own,
    remove that one.
 4. **Each further service** is one more entry in `SERVICES`, in both Actions.
@@ -129,8 +129,26 @@ in or what they may do:
   callback addresses, no refresh token grant and no other origin allowed.
 - Nothing else on the tenant writes claims in the namespace, and nothing links
   accounts inside Auth0.
-- Only turn on sign-in methods that prove who the person is.
+- Only turn on the sign-in methods below.
 - `TOKEN_ISSUER` stays the same. People are known by it and their Auth0 ID.
+
+### Which sign-in methods may be turned on
+
+The Action passes on an address as verified when Auth0 says so, and for an
+outside provider Auth0
+[repeats what the provider said](https://auth0.com/docs/manage-users/user-accounts/user-profiles/verified-email-usage).
+The membership service then counts the address as that account's. A false one
+lets nobody in as someone else, because only a Google address can use an
+invite. But it tells which provider the real owner signs in with, or keeps
+the address from them.
+
+| Method | May be turned on |
+| --- | --- |
+| Google | yes |
+| Auth0's own email-and-password accounts | yes, with Auth0's verification mail |
+| GitHub, personal Microsoft accounts | after a test login shows that an address the provider hasn't confirmed comes out as not verified. Auth0 [says GitHub logins can be unverified](https://support.auth0.com/center/s/article/email-verified-False-when-user-logs-in-with-Github); we found nothing official for personal Microsoft accounts |
+| Microsoft company directories (Azure AD, ADFS) | no. If one is ever needed, set its [Email Verification](https://auth0.com/docs/authenticate/identity-providers/enterprise-identity-providers/azuread-adfs-email-verification) to always false |
+| Custom, SAML or OpenID Connect connections | no: whoever runs one can write any address |
 
 ### Signing in as someone else after a refusal
 
@@ -153,7 +171,9 @@ The admin page can do that; a chat client that we don't control may not.
   [not guaranteed](https://auth0.com/docs/customize/actions/limitations) to be
   there for the next login. In the worst case every sign-in and renewal takes
   one. Short access tokens mean many renewals, so watch the count in the first
-  weeks.
+  weeks. While the membership service refuses the Action's token, the Action
+  keeps using it and asks for a new one every 10 minutes at most. So after
+  fixing such a mistake in Auth0, sign-ins may take 10 minutes to work.
 - **Mail for password accounts.** Auth0's
   [built-in email provider](https://auth0.com/docs/customize/email/smtp-email-providers)
   needs no setup but "does not support production use": 10 emails a minute
@@ -172,7 +192,7 @@ The admin page can do that; a chat client that we don't control may not.
 | Do claims set after the form reach the token? | Auth0 [resumes the same Action](https://support.auth0.com/center/s/article/auth0-action-execution-order-when-rendering-forms) in `onContinuePostLogin`, and `setCustomClaim` applies to the token issued ["upon completion of the login flow"](https://auth0.com/docs/customize/actions/explore-triggers/signup-and-login-triggers/login-trigger/post-login-api-object). [Auth0's own sample](https://developer.auth0.com/resources/labs/forms/personalize-and-protect-the-ux-with-auth0-forms) sets an ID token claim there. Nothing shows an access token claim, so it is on the list below |
 | Can the form be shown again after a wrong code? | Not in a documented way: ["You can only render one form per Action"](https://auth0.com/docs/customize/forms/render). So a wrong code ends the sign-in |
 | Is anything carried across the form? | No. Every check runs again on the event Auth0 gives the second handler. Only the code comes from the form, and only when `event.prompt.id` is our form |
-| When can't a form be shown? | Redirects fail for a [refresh and for `prompt=none`](https://auth0.com/docs/customize/actions/redirect-with-actions). The Action asks `canRedirect()`, and takes only the protocol `oidc-basic-profile` |
+| When can't a form be shown? | Redirects fail for a [refresh and for `prompt=none`](https://auth0.com/docs/customize/actions/redirect-with-actions). `canRedirect()` [is false for both](https://auth0.com/docs/customize/actions/explore-triggers/signup-and-login-triggers/login-trigger/post-login-api-object), so the Action asks that, and takes only the protocol `oidc-basic-profile` |
 | How long may it take? | [20 seconds](https://auth0.com/docs/customize/actions/limitations) for the whole trigger, all Actions in it together. This one stops at 10 |
 | What may be cached? | [24 hours, 20 entries a trigger, 4 kB a value, 8 kB in all](https://auth0.com/docs/customize/actions/limitations) |
 | Does a renewal run the Action? | [Yes](https://auth0.com/docs/customize/actions/explore-triggers/signup-and-login-triggers/login-trigger), with the protocol [`oauth2-refresh-token`](https://auth0.com/docs/secure/tokens/refresh-tokens/use-refresh-tokens) |
@@ -184,10 +204,8 @@ Also used: the [event object](https://auth0.com/docs/customize/actions/explore-t
 and [client credentials](https://auth0.com/docs/get-started/authentication-and-authorization-flow/client-credentials-flow/call-your-api-using-the-client-credentials-flow).
 
 **Guessing codes.** Each guess costs a whole sign-in through Auth0, and every
-wrong code gets the same answer. The Action keeps no count, because it has
-nowhere reliable to keep one. The real protection is the code itself, so the
-membership service has to make codes long and random (80 bits or more), and
-should count failures per sign-in.
+wrong code gets the same answer. Nothing counts them, here or in the
+membership service. What protects a code is its 80 random bits.
 
 ## Check on the real tenant before relying on it
 
@@ -247,8 +265,13 @@ npm install
 npm test
 ```
 
-They run the handlers with a fake `event` and `api` against a fake membership
+Most run the handlers with a fake `event` and `api` against a fake membership
 service on a local HTTP server, then put the claims through `jwt-tenant-auth`'s
 real token check. `jwt-tenant-auth` is a sibling dev dependency, copied in
 without running its scripts (`.npmrc`), so it has to be built already. One test
 waits out the 10 seconds.
+
+`test/with-membership-service.test.ts` runs both Post Login handlers against
+the real membership service on a real Postgres. It needs `membership-service`
+installed beside this package, and is skipped without it. It runs a copy of
+that package's last commit in `.data/`, and changes nothing there.
