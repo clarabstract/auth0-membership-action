@@ -46,7 +46,7 @@ Whoever installs it sees to these things the Action can't check:
   written out in full. Its allowed web origins and CORS origins are
   empty or that page's origin. Its only grant is authorization code
   with PKCE, with no refresh token grant. A client ID is public, so a
-  looser app would let a sign-in elsewhere get every role.
+  looser app would let a sign-in elsewhere get an admin's roles.
 - The client `MEMBERSHIP_CLIENT_ID` names is authorized for the
   membership service's API alone, with its write scope alone, and is
   not any service's own script credential.
@@ -128,8 +128,9 @@ address here starts with `https://`.
   `roles`. The client ID of the app the service's admin page signs in
   through, a non-empty string.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
-- `SERVICES roles`: every role the service declares, as a non-empty
-  list of GraphQL names, none listed twice.
+- `SERVICES roles`: every role the service declares, as a list of
+  GraphQL names, none listed twice and `CHAT` among them. `SCRIPT` may
+  be listed and no person ever gets it.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `SERVICES script`: optional. The service's script credential: its
   `clientId`, a non-empty string, and the `userId` and
@@ -182,8 +183,9 @@ is exact.
   address is also sent as `verifiedEmail`, whichever way the person
   signed in. When it isn't, no address is sent at all, and a login
   whose one identity's `provider` is `auth0`, which is an email
-  address and a password, is refused. Any other login may still use
-  a code.
+  address and a password, is refused. Any other login is asked about
+  without one, and the membership service lets it in only when it
+  knows the login already.
   @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in)
 - `event.client.client_id`: in Post Login, the sign-in is the admin
   page's only when this equals the service's `adminUiClientId` and the
@@ -218,7 +220,9 @@ is exact.
   `tenancyGroupId` in wire form and listed once and a `name` that is a
   string, and a `defaultTenancyGroupId` that is listed. A declared
   error is JSON-RPC error -32009 whose `data.errors` has exactly one
-  entry, told by its `__typename`. `InviteNeeded` may name an
+  entry, told by its `__typename`. The ones expected are
+  `VerifiedAddressNeeded` and `InviteNeeded` from either operation,
+  and `CodeRefused` from `useSignInCode`. `InviteNeeded` may name an
   `existingAccountProvider`; absent counts as `null`. Anything else is
   an odd answer.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
@@ -255,9 +259,10 @@ three always together.
   @spec(framework-runtime:requirements.memberships.one-sign-in)
 - `<ns>tenants`: an object from each group's ID to the person's roles
   there, which are the same in every group: every role in the
-  service's `roles`, in their order, when the service's `role` for
-  them is `ADMIN` and the sign-in is the admin page's, and `["CHAT"]`
-  otherwise. From Credentials Exchange, `script.tenancyGroupId` with
+  service's `roles` but `SCRIPT`, in their order, when the service's
+  `role` for them is `ADMIN` and the sign-in is the admin page's, and
+  `["CHAT"]` otherwise. `SCRIPT` is for programs, so no person gets
+  it. From Credentials Exchange, `script.tenancyGroupId` with
   `["SCRIPT"]`.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `<ns>default_tenant`: `defaultTenancyGroupId`, or
@@ -318,6 +323,7 @@ that holds them and nothing else, with no spaces between its parts.
 | `unchanged: not known` | Credentials Exchange only. The credential is not the service's script, or the service has none. Another service's script is not known either | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `denied: identity` | Post Login. The user has no ID, or not exactly one identity | @spec(framework-runtime:requirements.memberships.one-sign-in) |
 | `denied: address not verified` | Post Login. An email-and-password login whose address isn't verified, or that has none, whoever it is. The reason asks the person to verify the address and sign in again, or says that the account has no email address and to sign in another way. The membership service isn't asked | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
+| `denied: verified address needed` | Post Login. The answer is `VerifiedAddressNeeded`: the membership service doesn't know the login, and no verified address came with it. The reason asks the person to verify their address with that account and sign in again. No form is shown. After a code was typed it is the same reason, which tells nothing about the code, because the service answers so before it looks at one | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
 | `form shown` | `onExecutePostLogin` only. The answer is `InviteNeeded`, `CODE_FORM_ID` is set and the login is interactive, as Reads says. The login waits for the form | @spec(framework-runtime:requirements.memberships.invited-people-only) |
 | `denied: invite needed` | `onExecutePostLogin` only. The answer is `InviteNeeded` with no `existingAccountProvider`, and no form can be shown. The reason says that an invite is needed | @spec(framework-runtime:requirements.memberships.invited-people-only) |
 | `denied: existing account` | `onExecutePostLogin` only. The answer is `InviteNeeded` with an `existingAccountProvider`, and no form can be shown. The reason says that the person already has an account here that signs in with that provider, by name for the ones the Action knows, and to sign in that way instead | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
