@@ -29,7 +29,7 @@ environment.SERVICES adminUiClientId:
   added: "set together with roles"
 environment.SERVICES roles:
   origin: own
-  added: "a JSON list of GraphQL names that has CHAT in it"
+  added: "a JSON list of GraphQL names that has CHAT in it, since everyone let in has CHAT"
 environment.SERVICES script:
   origin: own
   added: "an object, left out for a service with no script"
@@ -92,7 +92,7 @@ reads.Auth0 oauth/token:
   added: "a refused token is replaced only when it is 10 minutes old, and 10 seconds for all calls in a run"
 writes.<ns>tenants:
   origin: own
-  added: "every role but SCRIPT for an admin on the admin page, and CHAT otherwise, in each group"
+  added: "every role for an admin on the admin page, and CHAT otherwise, in each group"
 writes.<ns>tenant_names:
   origin: own
   added: "left out whole when the claims would be over 4096 bytes"

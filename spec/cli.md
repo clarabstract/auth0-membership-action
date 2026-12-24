@@ -46,7 +46,7 @@ Whoever installs it sees to these things the Action can't check:
   written out in full. Its allowed web origins and CORS origins are
   empty or that page's origin. Its only grant is authorization code
   with PKCE, with no refresh token grant. A client ID is public, so a
-  looser app would let a sign-in elsewhere get an admin's roles.
+  looser app would let a sign-in elsewhere get every role.
 - The client `MEMBERSHIP_CLIENT_ID` names is authorized for the
   membership service's API alone, with its write scope alone, and is
   not any service's own script credential.
@@ -129,8 +129,9 @@ address here starts with `https://`.
   through, a non-empty string.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `SERVICES roles`: every role the service declares, as a list of
-  GraphQL names, none listed twice and `CHAT` among them. `SCRIPT` may
-  be listed and no person ever gets it.
+  GraphQL names, none listed twice and `CHAT` among them, because an
+  admin gets exactly this list on the admin page and everyone let in
+  has `CHAT`.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `SERVICES script`: optional. The service's script credential: its
   `clientId`, a non-empty string, and the `userId` and
@@ -259,11 +260,10 @@ three always together.
   @spec(framework-runtime:requirements.memberships.one-sign-in)
 - `<ns>tenants`: an object from each group's ID to the person's roles
   there, which are the same in every group: every role in the
-  service's `roles` but `SCRIPT`, in their order, when the service's
-  `role` for them is `ADMIN` and the sign-in is the admin page's, and
-  `["CHAT"]` otherwise. `SCRIPT` is for programs, so no person gets
-  it. From Credentials Exchange, `script.tenancyGroupId` with
-  `["SCRIPT"]`.
+  service's `roles`, `SCRIPT` included, in their order, when the
+  service's `role` for them is `ADMIN` and the sign-in is the admin
+  page's, and `["CHAT"]` otherwise. From Credentials Exchange,
+  `script.tenancyGroupId` with `["SCRIPT"]`.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `<ns>default_tenant`: `defaultTenancyGroupId`, or
   `script.tenancyGroupId` from Credentials Exchange.
