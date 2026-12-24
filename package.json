@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "An Auth0 Action that asks a membership service who signed in and puts their tenancy groups into one service's access tokens",
+  "description": "An Auth0 Action that asks a membership service who signed in and puts their tenancy groups into the access tokens of every service listed",
   "license": "MIT",
   "engines": {
     "node": ">=22.18"

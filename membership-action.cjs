@@ -1,7 +1,7 @@
 /**
  * Auth0 Action: asks the membership service who signed in and which
- * tenancy groups they are in, and puts that into the access tokens of the one
- * service it is installed for. Install this whole file, unchanged, as two
+ * tenancy groups they are in, and puts that into the access tokens of every
+ * service listed in the secret SERVICES. Install this whole file, unchanged, as two
  * Actions on the node22 runtime: one on post-login (v3), one on
  * credentials-exchange (v2). Auth0 calls only the handlers of the Action's
  * own trigger. README.md lists the secrets and what the installer must see to.
@@ -21,8 +21,7 @@ const MAX_CLAIMS_BYTES = 4096;
 // 26 lowercase Crockford base32 characters, the first of them 0 to 7.
 const WIRE_ID = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 
-// GraphQL names with one space between them.
-const ROLE_NAMES = /^[A-Za-z_][0-9A-Za-z_]*(?: [A-Za-z_][0-9A-Za-z_]*)*$/;
+const GRAPHQL_NAME = /^[A-Za-z_][0-9A-Za-z_]*$/;
 
 // Auth0's name for an authorization code sign-in. A refresh has another.
 const CODE_SIGN_IN = 'oidc-basic-profile';
@@ -72,11 +71,12 @@ const signInThatWay = (provider) =>
 const isSet = (value) => typeof value === 'string' && value !== '';
 const isObject = (value) => typeof value === 'object' && value !== null;
 const isWireId = (value) => isSet(value) && WIRE_ID.test(value);
-const isRoleList = (value) => {
-  if (!isSet(value) || !ROLE_NAMES.test(value)) return false;
-  const names = value.split(' ');
-  return new Set(names).size === names.length;
-};
+const isRoleList = (value) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((name) => isSet(name) && GRAPHQL_NAME.test(name)) &&
+  new Set(value).size === value.length;
+const hasOnly = (object, names) => Object.keys(object).every((name) => names.includes(name));
 
 /** The origin of a web address that has nothing after it but maybe a slash, or undefined. */
 function originOf(value) {
@@ -86,34 +86,83 @@ function originOf(value) {
   return value === origin || value === `${origin}/` ? origin : undefined;
 }
 
-/** Whether the token is for the one service this is installed for. */
-function isForService(event) {
-  const audience = event.secrets?.SERVICE_AUDIENCE;
-  return isSet(audience) && event.resource_server?.identifier === audience;
+/** The entries of SERVICES, or undefined when it can't be read as a list. */
+function listedServices(secrets) {
+  try {
+    const services = JSON.parse(secrets.SERVICES);
+    return Array.isArray(services) ? services : undefined;
+  } catch {
+    // The error's text may hold part of the secret, so it goes no further.
+    return undefined;
+  }
 }
 
-/** Refuses when a secret isn't good, naming it. `checks` holds [name, whether it is good]. */
-function refusedForSecrets(checks, deny) {
-  const atFault = checks.filter(([, ok]) => !ok).map(([name]) => name);
-  if (atFault.length === 0) return false;
-  deny(`The membership Action's secrets are missing or malformed: ${atFault.join(', ')}.`);
-  return true;
+const clientIdsOf = (entry) => [entry?.adminUiClientId, entry?.script?.clientId].filter((id) => id !== undefined);
+
+/** What is wrong with one entry, as [name, whether it is good]. `services` is the whole list it is in. */
+function serviceChecks(service, services, membershipAudience) {
+  const { audience, adminUiClientId, roles, script } = service;
+  const allClientIds = services.flatMap(clientIdsOf);
+  const isOwnClientId = (id) => isSet(id) && allClientIds.filter((other) => other === id).length === 1;
+  const checks = [
+    ['SERVICES', hasOnly(service, ['audience', 'adminUiClientId', 'roles', 'script'])],
+    ['SERVICES audience', audience !== membershipAudience && services.filter((s) => s?.audience === audience).length === 1],
+  ];
+  // These two go together: a service without an admin page has neither.
+  if (adminUiClientId !== undefined || roles !== undefined) {
+    checks.push(['SERVICES adminUiClientId', isOwnClientId(adminUiClientId)], ['SERVICES roles', isRoleList(roles)]);
+  }
+  if (script !== undefined) {
+    const good =
+      isObject(script) &&
+      hasOnly(script, ['clientId', 'userId', 'tenancyGroupId']) &&
+      isOwnClientId(script.clientId) &&
+      isWireId(script.userId) &&
+      isWireId(script.tenancyGroupId);
+    checks.push(['SERVICES script', good]);
+  }
+  return checks;
 }
 
-function postLoginSecrets(secrets) {
+/**
+ * The entry of SERVICES for the service the token is for, or undefined when
+ * this Action has nothing to do or has refused the request. Everything after
+ * this goes by that entry alone, so no service's settings count for another.
+ */
+function serviceOf(event, sharedChecks, deny) {
+  const secrets = event.secrets ?? {};
+  const services = listedServices(secrets);
+  if (services === undefined) {
+    // Not refused, because that would block every login on the tenant. The
+    // services refuse a token without the claims.
+    console.log("Membership Action: SERVICES can't be read, so no token gets its claims.");
+    return undefined;
+  }
+  const audience = event.resource_server?.identifier;
+  const service = isSet(audience) ? services.find((s) => s?.audience === audience) : undefined;
+  // Before the other secrets, so that a fault in them never touches other logins.
+  if (service === undefined) return undefined;
   const checks = [
     ['CLAIM_NAMESPACE', isSet(secrets.CLAIM_NAMESPACE)],
+    ['MEMBERSHIP_AUDIENCE', isSet(secrets.MEMBERSHIP_AUDIENCE)],
+    ...sharedChecks(secrets),
+    ...serviceChecks(service, services, secrets.MEMBERSHIP_AUDIENCE),
+  ];
+  const atFault = checks.filter(([, ok]) => !ok).map(([name]) => name);
+  if (atFault.length === 0) return service;
+  deny(`The membership Action's secrets are missing or malformed: ${atFault.join(', ')}.`);
+  return undefined;
+}
+
+/** What is wrong with the secrets only Post Login needs, as [name, whether it is good]. */
+function postLoginSecrets(secrets) {
+  const checks = [
     ['TOKEN_ISSUER', originOf(secrets.TOKEN_ISSUER) !== undefined && secrets.TOKEN_ISSUER.endsWith('/')],
     ['MEMBERSHIP_SERVICE_URL', originOf(secrets.MEMBERSHIP_SERVICE_URL) !== undefined],
-    ['MEMBERSHIP_AUDIENCE', isSet(secrets.MEMBERSHIP_AUDIENCE)],
     ['MEMBERSHIP_CLIENT_ID', isSet(secrets.MEMBERSHIP_CLIENT_ID)],
     ['MEMBERSHIP_CLIENT_SECRET', isSet(secrets.MEMBERSHIP_CLIENT_SECRET)],
   ];
   if (isSet(secrets.CODE_FORM_ID)) checks.push(['CODE_FORM_ID', /^[\w-]+$/.test(secrets.CODE_FORM_ID)]);
-  // These two go together: a service without an admin page sets neither.
-  if (isSet(secrets.ADMIN_UI_CLIENT_ID) || isSet(secrets.SERVICE_ROLES)) {
-    checks.push(['ADMIN_UI_CLIENT_ID', isSet(secrets.ADMIN_UI_CLIENT_ID)], ['SERVICE_ROLES', isRoleList(secrets.SERVICE_ROLES)]);
-  }
   return checks;
 }
 
@@ -244,8 +293,8 @@ function isGoodSignIn(signIn) {
 }
 
 /** What the membership service is told about a login with this one identity. */
-function describeSignIn({ user, resource_server: service, secrets }, identity) {
-  const signIn = { audience: service.identifier, issuer: secrets.TOKEN_ISSUER, subject: user.user_id };
+function describeSignIn({ user, secrets }, service, identity) {
+  const signIn = { audience: service.audience, issuer: secrets.TOKEN_ISSUER, subject: user.user_id };
   if (user.email_verified === true && isSet(user.email)) {
     signIn.verifiedEmail = user.email;
     // The only address that can let anyone in, so the only one that is Google's word.
@@ -258,9 +307,8 @@ function describeSignIn({ user, resource_server: service, secrets }, identity) {
  * Whoever asks for a token names the client ID, so an admin's roles are only
  * safe while that app is set up as README.md says.
  */
-function isAdminPageSignIn(event) {
-  const clientId = event.secrets.ADMIN_UI_CLIENT_ID;
-  // Without isSet, an event with no client ID would match a secret that isn't set.
+function isAdminPageSignIn(event, { adminUiClientId: clientId }) {
+  // Without isSet, an event with no client ID would match a service with no admin page.
   return isSet(clientId) && event.client?.client_id === clientId && event.transaction?.protocol === CODE_SIGN_IN;
 }
 
@@ -271,9 +319,9 @@ function isInteractive(event, api) {
   return event.transaction?.protocol === CODE_SIGN_IN && !prompts.includes('none') && api.redirect.canRedirect() === true;
 }
 
-function membershipClaims(event, { userId, role, tenancyGroups, defaultTenancyGroupId }) {
-  const { CLAIM_NAMESPACE: namespace, SERVICE_ROLES: serviceRoles } = event.secrets;
-  const roles = role === 'ADMIN' && isAdminPageSignIn(event) ? serviceRoles.split(' ') : [CHAT_ROLE];
+function membershipClaims(event, service, { userId, role, tenancyGroups, defaultTenancyGroupId }) {
+  const namespace = event.secrets.CLAIM_NAMESPACE;
+  const roles = role === 'ADMIN' && isAdminPageSignIn(event, service) ? service.roles : [CHAT_ROLE];
   const byGroup = (value) => Object.fromEntries(tenancyGroups.map((g) => [g.tenancyGroupId, value(g)]));
   const claims = {
     [`${namespace}user_id`]: userId,
@@ -292,10 +340,9 @@ function membershipClaims(event, { userId, role, tenancyGroups, defaultTenancyGr
  * - onRefusal: ends the login when the answer is one of those errors
  */
 async function addTenancyGroups(event, api, { questionFor, onRefusal }) {
-  // First, so that a broken install never touches another service's logins.
-  if (!isForService(event)) return;
   const deny = (reason) => api.access.deny(reason);
-  if (refusedForSecrets(postLoginSecrets(event.secrets), deny)) return;
+  const service = serviceOf(event, postLoginSecrets, deny);
+  if (service === undefined) return;
 
   const { user } = event;
   if (!isSet(user?.user_id) || !Array.isArray(user.identities) || user.identities.length !== 1) {
@@ -307,7 +354,7 @@ async function addTenancyGroups(event, api, { questionFor, onRefusal }) {
     deny(REASONS.notVerified);
     return;
   }
-  const question = questionFor(describeSignIn(event, identity));
+  const question = questionFor(describeSignIn(event, service, identity));
   if (question === undefined) {
     deny(REASONS.code);
     return;
@@ -323,7 +370,7 @@ async function addTenancyGroups(event, api, { questionFor, onRefusal }) {
     return;
   }
   if (answer.refusal !== undefined) onRefusal(answer.refusal, deny);
-  else setClaims(api, membershipClaims(event, answer.signIn), deny);
+  else setClaims(api, membershipClaims(event, service, answer.signIn), deny);
 }
 
 exports.onExecutePostLogin = async (event, api) => {
@@ -363,22 +410,16 @@ exports.onContinuePostLogin = async (event, api) => {
 };
 
 exports.onExecuteCredentialsExchange = async (event, api) => {
-  if (!isForService(event)) return;
   const deny = (reason) => api.access.deny('server_error', reason);
-  const { CLAIM_NAMESPACE: namespace, TENANCY_GROUP_ID: tenancyGroup, SCRIPT_CLIENT_ID: clientId, SCRIPT_USER_ID: userId } = event.secrets;
-  // Before looking at who is asking, so that a refusal doesn't show who is known.
-  const checks = [
-    ['CLAIM_NAMESPACE', isSet(namespace)],
-    ['TENANCY_GROUP_ID', isWireId(tenancyGroup)],
-    ['SCRIPT_CLIENT_ID', isSet(clientId)],
-    ['SCRIPT_USER_ID', isWireId(userId)],
-  ];
-  if (refusedForSecrets(checks, deny)) return;
+  const service = serviceOf(event, () => [], deny);
+  if (service?.script === undefined) return;
+  const { clientId, userId, tenancyGroupId } = service.script;
   if (event.client?.client_id !== clientId) return;
+  const namespace = event.secrets.CLAIM_NAMESPACE;
   const claims = {
     [`${namespace}user_id`]: userId,
-    [`${namespace}tenants`]: { [tenancyGroup]: [SCRIPT_ROLE] },
-    [`${namespace}default_tenant`]: tenancyGroup,
+    [`${namespace}tenants`]: { [tenancyGroupId]: [SCRIPT_ROLE] },
+    [`${namespace}default_tenant`]: tenancyGroupId,
   };
   setClaims(api, claims, deny);
 };

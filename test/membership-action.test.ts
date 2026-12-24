@@ -40,6 +40,17 @@ const MEMBER = {
   ],
 };
 const ADMIN = { ...MEMBER, role: 'ADMIN' };
+const SCRIPT = { clientId: SCRIPT_CLIENT, userId: SCRIPT_USER, tenancyGroupId: HOME };
+const SERVICE: Json = { audience: AUDIENCE, adminUiClientId: ADMIN_CLIENT, roles: ['EDITOR', 'CHAT', 'SCRIPT'], script: SCRIPT };
+const OTHER_AUDIENCE = 'https://other-service.example.test/mcp';
+const OTHER_SERVICE: Json = {
+  audience: OTHER_AUDIENCE,
+  adminUiClientId: 'fake-other-admin-page-client',
+  roles: ['CHAT', 'SCRIPT', 'PUBLISHER'],
+  script: { clientId: 'fake-other-script-client', userId: USER, tenancyGroupId: CABIN },
+};
+/** The secret SERVICES holding these entries. */
+const listing = (...entries: unknown[]) => ({ SERVICES: JSON.stringify(entries) });
 
 /** What the local server, both the membership service and Auth0's token address, answers. */
 interface Reply {
@@ -94,18 +105,13 @@ const tokenCalls = () => calls.filter((c) => c.path === '/oauth/token');
 
 const secretsWith = (over: Json = {}): Json => ({
   CLAIM_NAMESPACE: NAMESPACE,
-  SERVICE_AUDIENCE: AUDIENCE,
+  SERVICES: JSON.stringify([SERVICE]),
   TOKEN_ISSUER: `${base}/`,
   MEMBERSHIP_SERVICE_URL: base,
   MEMBERSHIP_AUDIENCE,
   MEMBERSHIP_CLIENT_ID: 'fake-membership-client',
   MEMBERSHIP_CLIENT_SECRET: CLIENT_SECRET,
   CODE_FORM_ID: FORM,
-  ADMIN_UI_CLIENT_ID: ADMIN_CLIENT,
-  SERVICE_ROLES: 'EDITOR CHAT SCRIPT',
-  TENANCY_GROUP_ID: HOME,
-  SCRIPT_CLIENT_ID: SCRIPT_CLIENT,
-  SCRIPT_USER_ID: SCRIPT_USER,
   ...over,
 });
 
@@ -333,7 +339,7 @@ describe('Post Login: the claims', () => {
     ['an implicit sign-in through it', { ...ON_ADMIN_PAGE, transaction: { protocol: 'oidc-implicit-profile' } }, {}],
     ['a sign-in through it with no protocol', { ...ON_ADMIN_PAGE, transaction: undefined }, {}],
     ['a client ID in another case', { client: { client_id: ADMIN_CLIENT.toUpperCase() } }, {}],
-    ['no client, on a service with no admin page', { client: undefined }, { ADMIN_UI_CLIENT_ID: undefined, SERVICE_ROLES: undefined }],
+    ['no client, on a service with no admin page', { client: undefined }, listing({ audience: AUDIENCE })],
   ] as [string, Json, Json][]) {
     it(`gives an admin CHAT alone for ${what}`, async () => {
       answers = [result(ADMIN)];
@@ -603,28 +609,42 @@ describe('every handler', () => {
     it(`${name} leaves another service's token alone, even when the secrets are broken`, async () => {
       for (const resource_server of [{ identifier: 'https://other.example.test/' }, { identifier: `${AUDIENCE}/` }, { identifier: [AUDIENCE] }, {}, undefined]) {
         assertUnchanged(await run(name, event({ resource_server })));
-        assertUnchanged(await run(name, { secrets: { SERVICE_AUDIENCE: AUDIENCE }, resource_server }));
+        assertUnchanged(await run(name, { secrets: listing({ audience: AUDIENCE, roles: 7 }), resource_server }));
       }
-      for (const SERVICE_AUDIENCE of [undefined, '']) {
-        assertUnchanged(await run(name, event({ resource_server: { identifier: SERVICE_AUDIENCE } }, { SERVICE_AUDIENCE })));
+      // Entries whose audience can't be read belong to nobody, not even to a token with the same oddity.
+      for (const audience of [undefined, '', null, 7]) {
+        assertUnchanged(await run(name, event({ resource_server: { identifier: audience } }, listing({ ...SERVICE, audience }, null, 'x'))));
       }
-      assertUnchanged(await run(name, { ...event(), secrets: undefined }));
+      assert.deepEqual(calls, []);
+    });
+
+    it(`${name} sets and refuses nothing when SERVICES can't be read, and logs one fixed line`, async () => {
+      const lines = new Set<string>();
+      for (const SERVICES of [undefined, '', 7, AUDIENCE, `[{"audience":"${AUDIENCE}"`, 'null', '{}', JSON.stringify(SERVICE)]) {
+        for (const resource_server of [{ identifier: AUDIENCE }, { identifier: OTHER_AUDIENCE }]) {
+          const { logs, ...rest } = await run(name, event({ resource_server }, { SERVICES }));
+          assert.deepEqual(rest, { claims: {}, denials: [], renders: [] });
+          assert.equal(logs.length, 1);
+          assertLeaksNothing(logs[0]);
+          lines.add(logs[0]);
+        }
+      }
+      assert.equal((await run(name, { ...event(), secrets: undefined })).logs.length, 1);
+      assert.equal(lines.size, 1);
+      assert.match([...lines][0], /SERVICES can't be read/);
       assert.deepEqual(calls, []);
     });
   }
 
   const atFault: [string, string, unknown[]][] = [
-    ...['CLAIM_NAMESPACE', 'MEMBERSHIP_AUDIENCE', 'MEMBERSHIP_CLIENT_ID', 'MEMBERSHIP_CLIENT_SECRET', 'ADMIN_UI_CLIENT_ID'].map(
+    ...['CLAIM_NAMESPACE', 'MEMBERSHIP_AUDIENCE', 'MEMBERSHIP_CLIENT_ID', 'MEMBERSHIP_CLIENT_SECRET'].map(
       (secret): [string, string, unknown[]] => [LOGIN, secret, [undefined, '', 7]],
     ),
     [LOGIN, 'TOKEN_ISSUER', [undefined, 'https://fake.example.test', 'http://fake.example.test/', 'https://fake.example.test/x/', 'https://u:p@fake.example.test/', 'fake']],
     [LOGIN, 'MEMBERSHIP_SERVICE_URL', [undefined, 'http://fake.example.test', 'https://fake.example.test/jsonrpc', 'https://fake.example.test?x', 'http://localhost']],
     [LOGIN, 'CODE_FORM_ID', ['fake form', 'fake\n']],
-    [LOGIN, 'SERVICE_ROLES', [undefined, 'CHAT  SCRIPT', 'CHAT CHAT', ' CHAT', 'CHAT,SCRIPT', '1CHAT']],
     [EXCHANGE, 'CLAIM_NAMESPACE', [undefined, '']],
-    [EXCHANGE, 'SCRIPT_CLIENT_ID', [undefined, '']],
-    [EXCHANGE, 'TENANCY_GROUP_ID', [undefined, HOME.toUpperCase(), `8${HOME.slice(1)}`, `${HOME}\n`]],
-    [EXCHANGE, 'SCRIPT_USER_ID', [undefined, 'fake', HOME.slice(1)]],
+    [EXCHANGE, 'MEMBERSHIP_AUDIENCE', [undefined, '']],
   ];
   for (const [name, secret, values] of atFault) {
     it(`${name} refuses everyone when ${secret} is missing or malformed, naming it alone`, async () => {
@@ -642,11 +662,144 @@ describe('every handler', () => {
     assert.match(reasonOf(await run(LOGIN, event), 1), TRY_AGAIN);
   });
 
-  it("each trigger works without the other's secrets", async () => {
-    const outcome = await run(LOGIN, eventWith({}, { TENANCY_GROUP_ID: undefined, SCRIPT_CLIENT_ID: undefined, SCRIPT_USER_ID: undefined }));
+  it("each trigger works without what only the other needs", async () => {
+    const outcome = await run(LOGIN, eventWith({}, listing({ audience: AUDIENCE })));
     assert.equal(claim(outcome, 'user_id'), USER);
-    const secrets = { CLAIM_NAMESPACE: NAMESPACE, SERVICE_AUDIENCE: AUDIENCE, TENANCY_GROUP_ID: HOME, SCRIPT_CLIENT_ID: SCRIPT_CLIENT, SCRIPT_USER_ID: SCRIPT_USER };
+    const secrets = { CLAIM_NAMESPACE: NAMESPACE, MEMBERSHIP_AUDIENCE, ...listing(SERVICE) };
     assert.equal(claim(await run(EXCHANGE, { ...asScript(), secrets }), 'user_id'), SCRIPT_USER);
+  });
+});
+
+describe('SERVICES', () => {
+  const HANDLERS = [[LOGIN, eventWith], [CONTINUE, sentForm], [EXCHANGE, asScript]] as const;
+  const onOther = { resource_server: { identifier: OTHER_AUDIENCE } };
+  const otherScript = { ...onOther, client: { client_id: OTHER_SERVICE.script.clientId } };
+
+  const { adminUiClientId: _app, ...noApp } = SERVICE;
+  const { roles: _roles, ...noRoles } = SERVICE;
+  const { userId: _userId, ...halfScript } = SCRIPT;
+  const faults: [string, string, Json[]][] = [
+    ['an admin page app that is missing or no text', 'SERVICES adminUiClientId', [noApp, ...['', 7, null].map((adminUiClientId) => ({ ...SERVICE, adminUiClientId }))]],
+    [
+      'roles that are missing or malformed',
+      'SERVICES roles',
+      [noRoles, ...[null, [], 'CHAT SCRIPT', ['CHAT', 'CHAT'], ['CHAT SCRIPT'], ['1CHAT'], ['CHAT\n'], [7]].map((roles) => ({ ...SERVICE, roles }))],
+    ],
+    [
+      'a malformed script',
+      'SERVICES script',
+      [
+        null, 'x', [], halfScript, { ...SCRIPT, extra: 1 }, { ...SCRIPT, clientId: '' }, { ...SCRIPT, userId: 'fake' }, { ...SCRIPT, userId: HOME.slice(1) },
+        ...[HOME.toUpperCase(), `8${HOME.slice(1)}`, `${HOME}\n`].map((tenancyGroupId) => ({ ...SCRIPT, tenancyGroupId })),
+      ].map((script) => ({ ...SERVICE, script })),
+    ],
+    ['a field with an unknown name', 'SERVICES', [{ ...SERVICE, adminUIClientId: ADMIN_CLIENT }]],
+  ];
+  for (const [what, named, entries] of faults) {
+    it(`refuses one service alone for ${what}, naming ${named}`, async () => {
+      for (const entry of entries) {
+        const secrets = listing(entry, OTHER_SERVICE);
+        for (const [name, event] of HANDLERS) {
+          assert.match(reasonOf(await run(name, event({}, secrets))), new RegExp(`malformed: ${named}\\.$`));
+        }
+        assert.deepEqual(calls, []);
+        assert.equal(claim(await run(LOGIN, eventWith(onOther, secrets)), 'user_id'), USER);
+        assert.equal(claim(await run(EXCHANGE, eventWith(otherScript, secrets)), 'default_tenant'), CABIN);
+        calls = [];
+      }
+    });
+  }
+
+  it('refuses an audience listed twice, and no other', async () => {
+    const secrets = listing(SERVICE, { audience: AUDIENCE }, OTHER_SERVICE);
+    for (const [name, event] of HANDLERS) assert.match(reasonOf(await run(name, event({}, secrets))), /malformed: SERVICES audience\.$/);
+    assert.equal(claim(await run(LOGIN, eventWith(onOther, secrets)), 'user_id'), USER);
+  });
+
+  it("refuses the membership service's own audience, and no other", async () => {
+    const secrets = listing({ audience: MEMBERSHIP_AUDIENCE }, SERVICE);
+    const resource_server = { identifier: MEMBERSHIP_AUDIENCE };
+    for (const [name, event] of HANDLERS) {
+      assert.match(reasonOf(await run(name, event({ resource_server }, secrets))), /malformed: SERVICES audience\.$/);
+      assert.ok(claim(await run(name, event({}, secrets)), 'user_id'));
+    }
+  });
+
+  it('refuses both services that share a client ID, whichever field holds it, and no third', async () => {
+    const third = { audience: 'https://third-service.example.test/mcp' };
+    for (const [clash, named, otherNamed] of [
+      [{ adminUiClientId: ADMIN_CLIENT }, 'adminUiClientId', 'adminUiClientId'],
+      [{ script: { ...OTHER_SERVICE.script, clientId: SCRIPT_CLIENT } }, 'script', 'script'],
+      [{ script: { ...OTHER_SERVICE.script, clientId: ADMIN_CLIENT } }, 'adminUiClientId', 'script'],
+    ] as [Json, string, string][]) {
+      const secrets = listing(SERVICE, { ...OTHER_SERVICE, ...clash }, third);
+      for (const [name, event] of HANDLERS) {
+        assert.match(reasonOf(await run(name, event({}, secrets))), new RegExp(`malformed: SERVICES ${named}\\.$`));
+        assert.match(reasonOf(await run(name, event(onOther, secrets))), new RegExp(`malformed: SERVICES ${otherNamed}\\.$`));
+      }
+      assert.equal(claim(await run(LOGIN, eventWith({ resource_server: { identifier: third.audience } }, secrets)), 'user_id'), USER);
+    }
+  });
+
+  it('refuses one client ID for both the admin page and the script', async () => {
+    const secrets = listing({ ...SERVICE, script: { ...SCRIPT, clientId: ADMIN_CLIENT } });
+    assert.match(reasonOf(await run(EXCHANGE, eventWith(ON_ADMIN_PAGE, secrets))), /malformed: SERVICES adminUiClientId, SERVICES script\.$/);
+  });
+
+  // In both orders, so that neither the first nor the last entry can win by its place.
+  for (const [order, both] of [['first', listing(SERVICE, OTHER_SERVICE)], ['last', listing(OTHER_SERVICE, SERVICE)]] as const) {
+    it(`asks about the token's own service when it is listed ${order}`, async () => {
+      for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
+        for (const audience of [AUDIENCE, OTHER_AUDIENCE]) {
+          calls = [];
+          await run(name, event({ resource_server: { identifier: audience } }, both));
+          assert.equal(serviceCalls()[0].body.params.audience, audience);
+        }
+      }
+    });
+
+    it(`gives an admin every role on their own service's admin page only, when it is listed ${order}`, async () => {
+      const rolesFor = async (name: string, event: Json) => {
+        answers = [result(ADMIN)];
+        return claim(await run(name, event), 'tenants')[HOME];
+      };
+      const onOtherPage = { client: { client_id: OTHER_SERVICE.adminUiClientId } };
+      for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
+        assert.deepEqual(await rolesFor(name, event(ON_ADMIN_PAGE, both)), SERVICE.roles);
+        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...onOtherPage }, both)), OTHER_SERVICE.roles);
+        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...ON_ADMIN_PAGE }, both)), ['CHAT']);
+        assert.deepEqual(await rolesFor(name, event(onOtherPage, both)), ['CHAT']);
+        // The same when the token's service has no admin page of its own.
+        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...ON_ADMIN_PAGE }, listing(SERVICE, { audience: OTHER_AUDIENCE }))), ['CHAT']);
+      }
+    });
+
+    it(`gives a script its own service's group only, when it is listed ${order}`, async () => {
+      assert.deepEqual(claim(await run(EXCHANGE, asScript({}, both)), 'tenants'), { [HOME]: ['SCRIPT'] });
+      assert.deepEqual(claim(await run(EXCHANGE, eventWith(otherScript, both)), 'tenants'), { [CABIN]: ['SCRIPT'] });
+      assertUnchanged(await run(EXCHANGE, asScript(onOther, both)));
+      assertUnchanged(await run(EXCHANGE, eventWith({ client: otherScript.client }, both)));
+      assertUnchanged(await run(EXCHANGE, asScript(onOther, listing(SERVICE, { audience: OTHER_AUDIENCE }))));
+    });
+  }
+
+  it("serves 14 full entries in Auth0's 4096 characters, and 15 don't fit", async () => {
+    // The audience is 55 characters, and Auth0's client IDs are 32.
+    const entries = Array.from({ length: 15 }, (_, i) => ({
+      audience: `https://service-${String(i).padStart(2, '0')}.example.test/`.padEnd(51, 'x') + '/mcp',
+      adminUiClientId: `a${i}`.padEnd(32, 'x'),
+      roles: ['CHAT', 'SCRIPT'],
+      script: { clientId: `b${i}`.padEnd(32, 'x'), userId: SCRIPT_USER, tenancyGroupId: HOME },
+    }));
+    assert.equal(entries[0].audience.length, 55);
+    assert.ok(listing(...entries).SERVICES.length > 4096);
+    const secrets = listing(...entries.slice(0, 14));
+    assert.ok(secrets.SERVICES.length <= 4096);
+    for (const { audience, script } of entries.slice(0, 14)) {
+      const resource_server = { identifier: audience };
+      assert.equal(claim(await run(LOGIN, eventWith({ resource_server }, secrets)), 'user_id'), USER);
+      assert.equal(claim(await run(EXCHANGE, eventWith({ resource_server, client: { client_id: script.clientId } }, secrets)), 'user_id'), SCRIPT_USER);
+    }
   });
 });
 
@@ -660,10 +813,11 @@ describe('Credentials Exchange', () => {
 
   it('leaves any other client alone', async () => {
     for (const client of [{ client_id: 'fake-other' }, {}, undefined]) assertUnchanged(await run(EXCHANGE, eventWith({ client })));
+    assertUnchanged(await run(EXCHANGE, eventWith({ client: undefined }, listing({ audience: AUDIENCE }))));
   });
 
   it("refuses with Auth0's code for it", async () => {
-    const { denials } = await run(EXCHANGE, asScript({}, { TENANCY_GROUP_ID: 'x' }));
+    const { denials } = await run(EXCHANGE, asScript({}, listing({ ...SERVICE, script: { ...SCRIPT, tenancyGroupId: 'x' } })));
     assert.equal(denials[0][0], 'server_error');
   });
 });
