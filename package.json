@@ -1,0 +1,17 @@
+{
+  "name": "auth0-membership-action",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An Auth0 Action that asks a membership service who signed in and puts their tenancy groups into one service's access tokens",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "jwt-tenant-auth": "file:../jwt-tenant-auth"
+  }
+}

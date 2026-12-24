@@ -6,7 +6,7 @@ components:
     kind: script
     action: build
     purpose: >
-      Puts a person's households, as the membership service gives
+      Puts a person's tenancy groups, as the membership service gives
       them, into the tokens of the service it is installed for
     owns:
       - asking the membership service at each sign-in and renewal
@@ -17,7 +17,7 @@ components:
       - refusing a sign-in when the membership service can't answer
       - which of a service's roles an admin and a member get, through
         the admin UI's app and through any other
-      - the fixed household and the role SCRIPT for the service's
+      - the fixed tenancy group and the role SCRIPT for the service's
         script credential, without asking the membership service
       - keeping its own credential for the membership service out of
         tokens, messages and logs
@@ -30,8 +30,8 @@ components:
       - requirements.memberships.invited-people-only
       - requirements.memberships.several-ways-to-sign-in
       - requirements.memberships.one-sign-in
-      - requirements.memberships.current-households-in-token
-      - requirements.memberships.named-households
+      - requirements.memberships.current-groups-in-token
+      - requirements.memberships.named-groups
     why-separate: >
       A different trust boundary: it runs inside the token issuer
 
@@ -48,8 +48,8 @@ connections:
     from: components.auth0-membership-action
     to: components.membership-service
     uses:
-      - who a sign-in is and which households, with names and admin or
-        member, it is in for one service
+      - who a sign-in is and whether it is an admin of one service, and
+        which tenancy groups it is in there, with names
       - use an invite code, or a code for an existing account, for a
         sign-in
       - add a sign-in to the account of another one the person has
@@ -69,5 +69,5 @@ connections:
     to: components.jwt-tenant-auth
     uses:
       - the names and shapes of the claims the Auth0 mapping reads,
-        household names included
+        tenancy group names included
     contract-owner: components.jwt-tenant-auth

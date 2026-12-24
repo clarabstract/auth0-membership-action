@@ -13,20 +13,25 @@ idempotent, and both take:
 | `issuer` | `String!` | The token issuer, as in a token's `iss` |
 | `subject` | `String!` | The issuer's own ID for the login |
 | `email` | `String` | The Google address, only when the login is a Google one and the address is verified; otherwise left out |
+| `verifiedEmail` | `String` | The address of any login, only when Auth0 says it is verified; otherwise left out |
 
-- `resolveSignIn(audience, issuer, subject, email)`
-- `useSignInCode(audience, issuer, subject, email, code: String!)`
+- `resolveSignIn(audience, issuer, subject, email, verifiedEmail)`
+- `useSignInCode(audience, issuer, subject, email, verifiedEmail, code: String!)`
 
 Both answer with a payload whose `signIn` is, on success:
 
 - `userId`: ID, the person's internal user ID
-- `defaultHouseholdId`: ID
-- `households`: a non-empty list of `{ householdId: ID, name: String, role: ADMIN | MEMBER }`
+- `role`: ADMIN or MEMBER, in the service asked about
+- `defaultTenancyGroupId`: ID
+- `tenancyGroups`: a non-empty list of `{ tenancyGroupId: ID, name: String }`
 
 Or with one declared error:
 
 - `InviteNeeded`, from either: this login can't use this service, and no
-  waiting address matches it. Says nothing about why.
+  waiting address matches it. Says nothing about why. Its field
+  `existingAccountProvider` is null, or the provider of an existing
+  account that has the verified address. An invite code then won't work
+  for this sign-in; a code made for that account does.
 - `CodeRefused`, from `useSignInCode` only: the code is unknown, used,
   lapsed, withdrawn or for another service, never saying which.
 
