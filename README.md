@@ -7,8 +7,9 @@
 > has never run inside a real Auth0 tenant or against the real membership
 > service. Details in [AI-DECLARATION.md](AI-DECLARATION.md).
 
-Auth0 Action code for one service. Each time Auth0 issues a token for that
-service, at a sign-in or a renewal, it asks our membership service who signed
+Auth0 Action code, installed once per Auth0 tenant for all of our services.
+Each time Auth0 issues a token for a service listed in its settings, at a
+sign-in or a renewal, it asks our membership service who signed
 in and which tenancy groups they are in, and writes that into the token.
 Someone who can't use the service yet is asked for a code. Tokens for
 anything else pass through unchanged.
@@ -16,7 +17,7 @@ anything else pass through unchanged.
 Two files are installed:
 
 - [membership-action.cjs](membership-action.cjs): the Action, CommonJS with no
-  dependencies. It replaces `auth0-membership-stub`'s file.
+  dependencies. The membership service itself keeps `auth0-membership-stub`.
 - [code-form.json](code-form.json): the "Enter your code" form, for import.
 
 The contract is [spec/cli.md](spec/cli.md).
@@ -26,14 +27,15 @@ The contract is [spec/cli.md](spec/cli.md).
 | Who | Gets |
 | --- | --- |
 | Someone the membership service lets into the service | their user ID, all their tenancy groups with names, their default one, and the role `CHAT` in each |
-| An admin of the service, signing in by authorization code through the admin page's app | the same, with every role in `SERVICE_ROLES` in each group. A renewal gives `CHAT` |
+| An admin of the service, signing in by authorization code through the admin page's app | the same, with every role the service declares in each group. A renewal gives `CHAT` |
 | Someone without access, in a browser | the code form. A good code lets them in at once, a bad one ends the sign-in |
 | Someone without access, at a renewal, a silent sign-in, or with no form set up | a refusal that says an invite is needed |
 | Someone whose verified address belongs to an account that signs in another way | "You already have an account here that signs in with Google. Sign in that way instead.", above the code field when there is a form |
 | An email-and-password account whose address isn't verified | a refusal that asks them to verify it, before the membership service is asked |
 | A login that Auth0 has linked to another one | a refusal |
 | Anyone, while the membership service is down, slow (10 seconds for everything) or answers oddly | a refusal that says to try again shortly |
-| The service's script, by client credentials | its one fixed group with the role `SCRIPT`, without asking the membership service |
+| A service's script, by client credentials | its one fixed group with the role `SCRIPT`, without asking the membership service |
+| One service's admin page app or script, with a token for another service | nothing extra: `CHAT` for the admin, and no claims for the script |
 
 If the claims would be over 4096 bytes, the names are left out. If they are
 still over, the sign-in is refused.
@@ -47,48 +49,83 @@ examples are made up.
 | Secret | Needed by | What it is | Example |
 | --- | --- | --- | --- |
 | `CLAIM_NAMESPACE` | both | What the claim names start with | `https://claims.example.test/` |
-| `SERVICE_AUDIENCE` | both | The service's API identifier in Auth0 | `https://service.example.test/mcp` |
+| `SERVICES` | both | The services, as a JSON list | below |
 | `TOKEN_ISSUER` | Post Login | The tenant's issuer, `https://`, ending in `/` | `https://fake-tenant.example.test/` |
 | `MEMBERSHIP_SERVICE_URL` | Post Login | The membership service's address, `https://`, no path | `https://membership.example.test` |
-| `MEMBERSHIP_AUDIENCE` | Post Login | The membership service's API identifier | `https://membership.example.test/mcp` |
+| `MEMBERSHIP_AUDIENCE` | both | The membership service's API identifier | `https://membership.example.test/mcp` |
 | `MEMBERSHIP_CLIENT_ID` | Post Login | The machine-to-machine app this Action uses | `fake-membership-client` |
 | `MEMBERSHIP_CLIENT_SECRET` | Post Login | **Secret.** That app's client secret | |
 | `CODE_FORM_ID` | Post Login, optional | The form's ID. Without it nobody is asked for a code | `ap_fakeForm123` |
-| `ADMIN_UI_CLIENT_ID` | Post Login, with an admin page | The admin page's own app | `fake-admin-page-client` |
-| `SERVICE_ROLES` | Post Login, with an admin page | Every role the service declares, one space between them | `CHAT SCRIPT` |
-| `TENANCY_GROUP_ID` | Credentials Exchange | The script's fixed tenancy group, in wire form | `01jdq8m2k4t9v6x3c5b7n0p2r5` |
-| `SCRIPT_CLIENT_ID` | Credentials Exchange | The script's client ID | `fake-script-client` |
-| `SCRIPT_USER_ID` | Credentials Exchange | The script's internal user ID, in wire form | `01jdq8m2k4t9v6x3c5b7n0p2r6` |
 
-A missing or malformed secret refuses every login to the service, and the
-reason names the secret and never its value. The exception is
-`SERVICE_AUDIENCE`: without it, or with a wrong one, tokens are left unchanged
-and the service refuses them.
+`SERVICES` has one entry per service. Only `audience` is required:
+
+```json
+[
+  {
+    "audience": "https://service.example.test/mcp",
+    "adminUiClientId": "fake-admin-page-client",
+    "roles": ["CHAT", "SCRIPT"],
+    "script": {
+      "clientId": "fake-script-client",
+      "userId": "01jdq8m2k4t9v6x3c5b7n0p2r6",
+      "tenancyGroupId": "01jdq8m2k4t9v6x3c5b7n0p2r5"
+    }
+  },
+  { "audience": "https://no-admin-page.example.test/mcp" }
+]
+```
+
+- `audience` is the service's API identifier in Auth0.
+- `adminUiClientId` is the admin page's own app and `roles` is every role the
+  service declares. They go together.
+- `script` is the service's script credential, and the user ID and tenancy
+  group it gets, both in wire form.
+
+Auth0 allows
+[4096 characters a secret](https://auth0.com/docs/customize/actions/limitations).
+With no spaces and a 55-character audience, 14 services with everything set
+fit, or 27 with an admin page and no script.
+
+What a mistake does:
+
+| Mistake | Effect |
+| --- | --- |
+| A shared secret is missing or malformed | Every listed service's sign-ins are refused, and the reason names the secret |
+| A fault in one entry | That service's sign-ins are refused, and the reason names the field. The other services work |
+| An audience twice, or a client ID used twice anywhere in the list | The same, for each service involved |
+| `MEMBERSHIP_AUDIENCE` is listed | The membership service refuses everyone, this Action included, so every sign-in says to try again |
+| `SERVICES` isn't a JSON list | Nothing is written or refused, because the Action can't tell which tokens are its own. Every service refuses its tokens, and each run logs one line |
+| A service isn't listed, or its audience is misspelt | Its tokens are left unchanged, so it refuses them. Nothing is logged |
+
+No reason or log line ever holds a secret's value.
 
 ## Install in Auth0
 
-1. **The membership service first.** Give its API a token lifetime of 24 hours
-   (86400 seconds). Create a machine-to-machine app for this Action,
-   authorized for that API alone with its write scope alone.
-2. **Its Credentials Exchange Action.** Create an Action with the trigger
-   Machine to Machine / Credentials Exchange (v2), Node 22, and paste
-   `membership-action.cjs`. Its `SERVICE_AUDIENCE` is the membership service's
-   audience and its `SCRIPT_CLIENT_ID` is the app from step 1. Without it, the
-   membership service refuses this Action's own token.
-3. **The form.** Actions > Forms > Create Form, then the link to import a JSON
+1. **The membership service first.** Install `auth0-membership-stub` for it,
+   both Actions. Give its API a token lifetime of 24 hours (86400 seconds).
+   Create a machine-to-machine app for this Action, authorized for that API
+   alone with its write scope alone, and make it the script in the stub's
+   Credentials Exchange Action. That is what lets this Action into the
+   membership service.
+2. **The form.** Actions > Forms > Create Form, then the link to import a JSON
    file, with `code-form.json`. Publish it. Its ID is in the address of the
    editor and on its Render tab. The file's `form` part is also a body for the
    Management API's create-form call.
-4. **The service's two Actions.** One with the trigger Login / Post Login (v3)
-   bound into the Login flow, one with Credentials Exchange (v2) bound into
-   Machine to Machine. Paste the same file into both, add the secrets, deploy.
-   Remove the stub's Actions.
+3. **The two Actions, once for the tenant.** One with the trigger Login / Post
+   Login (v3) bound into the Login flow, one with Credentials Exchange (v2)
+   bound into Machine to Machine, both on Node 22. Paste
+   `membership-action.cjs` into both, add the secrets, deploy. They run beside
+   the membership service's stub. If a listed service has a stub of its own,
+   remove that one.
+4. **Each further service** is one more entry in `SERVICES`, in both Actions.
+   Check that the whole value is still a JSON list first: a typing mistake
+   there stops every service.
 
 What the installer has to see to, because the Action can't check it, is listed
 in the contract under [Usage](spec/cli.md#usage). The ones that decide who gets
 in or what they may do:
 
-- The admin page's app is used by that page and nothing else, with its exact
+- Each admin page's app is used by that page and nothing else, with its exact
   callback addresses, no refresh token grant and no other origin allowed.
 - Nothing else on the tenant writes claims in the namespace, and nothing links
   accounts inside Auth0.
@@ -107,10 +144,9 @@ The admin page can do that; a chat client that we don't control may not.
 ## Limits of the free plan
 
 - **5 Actions and Forms together** ([pricing](https://auth0.com/pricing.md)).
-  One service takes two Actions, the form is shared, and the membership
-  service takes one Action, or two when people sign in to it. That is 4 or 5.
-  **A second product service doesn't fit** without paying, or without one
-  Action that serves several services, which this isn't.
+  This takes 2 Actions and the form, and the membership service's stub takes 2
+  more. That is all 5, however many services there are, so there is no room
+  for any other Action or form.
 - **1,000 machine-to-machine tokens a month**
   ([pricing](https://auth0.com/pricing.md)). The Action caches its token for
   as long as it lasts, but Auth0 says cached items are
@@ -182,54 +218,26 @@ check, on your own machine, and don't print or keep them.
   back to the app as an error, and a chat client may show its own text.
 - The membership service wakes from zero within the 10 seconds. If not, the
   first sign-in after a quiet spell says to try again, and the second works.
-- The free plan takes the Actions and the form.
+- The free plan takes the four Actions and the form.
 
-## Not finished: linking a new way to sign in from the refusal
+## Why it doesn't offer to link accounts
 
-When someone's verified address already belongs to an account, the plan wants
-to offer "add this way of signing in to it" there and then, by having them
-sign in to the old account. **That isn't built, and the Action doesn't offer
-it.** They are told to sign in the old way, and a code made for the old
-account, typed into the form, adds the new way.
-
+Someone whose verified address already belongs to an account is told to sign
+in the old way. A code made for the old account, typed into the form, adds the
+new way. The Action doesn't offer to link the two there and then, because
 Auth0's documentation rules it out inside a sign-in:
 
-- The old account would be proven with a second `/authorize` on the same Auth0
-  domain while the first sign-in waits. Auth0 says that this
-  [replaces the session, and `/continue` then fails](https://auth0.com/docs/manage-users/user-accounts/user-account-linking/link-user-accounts),
-  and to link after the login completes instead.
-- One Action [can't both show a form and redirect](https://auth0.com/docs/customize/forms/render),
-  so the offer would take another Action, out of the free plan's five.
-- It would need a page of our own that holds a signing secret, and an Auth0
-  app for that page.
-
-The design to build instead, on a page and not in this Action:
-
-1. The person signs in the old way on a page of the membership service, with
-   `prompt=login`, `max_age=0`, PKCE, and a fresh `state` and `nonce`. The page
-   verifies the ID token and that `auth_time` is recent.
-2. From there they choose "add a way to sign in". The page starts a second
-   sign-in for the new way, with its own `state` and `nonce`, through an app
-   that asks for no service's audience, so this Action leaves it alone.
-3. The page shows both sign-ins and asks to confirm. Then its server calls
-   `linkSignIn(audience, issuer, subject, verifiedEmail, existingSubject)`,
-   with both subjects taken from ID tokens it verified itself.
-
-To keep an attacker from finishing someone else's half-done link, or getting
-someone to finish theirs, both sign-ins are tied to one browser by a
-`Secure`, `HttpOnly`, `SameSite=Lax` cookie. The pending link is kept on the
-server, works once and lapses after 10 minutes, and nothing is linked before
-the confirmation. A `state` or `nonce` from another browser or another link is
-refused. Auth0's guides to this are the
-[server-side](https://auth0.com/docs/manage-users/user-accounts/user-account-linking/suggested-account-linking-server-side-implementation)
-and [client-side](https://auth0.com/docs/manage-users/user-accounts/user-account-linking/user-initiated-account-linking-client-side-implementation)
-ones, but both link inside Auth0, which we don't.
+- Proving the old account takes a second `/authorize` while the first sign-in
+  waits. Auth0 says that this
+  [replaces the session, and `/continue` then fails](https://auth0.com/docs/manage-users/user-accounts/user-account-linking/link-user-accounts).
+- One Action [can't both show a form and redirect](https://auth0.com/docs/customize/forms/render).
 
 ## When sign-ins fail
 
 A refusal that says to try again also writes one line to the Action's log in
 Auth0, such as `Membership Action: resolveSignIn got HTTP 403.` or `Membership
-Action: the token request timed out.` It holds no code, address, ID, token or
+Action: the token request timed out.` So does a `SERVICES` that can't be read,
+on every run. A line holds no code, address, ID, token or
 credential.
 
 ## Tests
