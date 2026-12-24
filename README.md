@@ -26,7 +26,7 @@ The contract is [spec/cli.md](spec/cli.md).
 | Who | Gets |
 | --- | --- |
 | Someone the membership service lets into the service | their user ID, all their tenancy groups with names, their default one, and the role `CHAT` in each |
-| An admin of the service, signing in by authorization code through the admin page's app | the same, with every role the service declares but `SCRIPT` in each group. A renewal gives `CHAT` |
+| An admin of the service, signing in by authorization code through the admin page's app | the same, with every role the service declares, `SCRIPT` included, in each group. A renewal, or any other app, gives `CHAT` |
 | Someone without access, in a browser | the code form. A good code lets them in at once, a bad one ends the sign-in |
 | Someone without access, at a renewal, a silent sign-in, or with no form set up | a refusal that says an invite is needed |
 | Someone whose verified address belongs to an account that signs in another way | "You already have an account here that signs in with Google. Sign in that way instead.", above the code field when there is a form. Once a code is typed, every refused code gets one answer |
@@ -77,9 +77,9 @@ examples are made up.
 
 - `audience` is the service's API identifier in Auth0.
 - `adminUiClientId` is the admin page's own app and `roles` is every role the
-  service declares, `CHAT` among them. They go together. No person ever gets
-  `SCRIPT`, so with only `CHAT` and `SCRIPT` listed an admin gets no more than
-  a member.
+  service declares, `CHAT` among them. They go together. An admin gets
+  exactly this list on the admin page, and everyone let in has `CHAT`, so a
+  list without it is a fault.
 - `script` is the service's script credential, and the user ID and tenancy
   group it gets, both in wire form.
 

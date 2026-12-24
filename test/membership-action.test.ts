@@ -300,11 +300,20 @@ describe('Post Login: the claims', () => {
     }
   });
 
-  it("gives an admin every role but SCRIPT in each group on the admin page's sign-in, and a member CHAT", async () => {
+  it('gives an admin every declared role, SCRIPT included, on the admin page, and CHAT alone in any other app', async () => {
     for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
-      answers = [result(ADMIN), result(MEMBER)];
-      assert.deepEqual(claim(await run(name, event(ON_ADMIN_PAGE)), 'tenants'), inEach('EDITOR', 'CHAT'));
+      answers = [result(ADMIN), result(ADMIN), result(ADMIN)];
+      assert.deepEqual(claim(await run(name, event(ON_ADMIN_PAGE)), 'tenants'), inEach('EDITOR', 'CHAT', 'SCRIPT'));
+      assert.deepEqual(claim(await run(name, event()), 'tenants'), inEach('CHAT'));
+      assert.deepEqual(claim(await run(name, event({ client: { client_id: SCRIPT_CLIENT } })), 'tenants'), inEach('CHAT'));
+    }
+  });
+
+  it('gives a member CHAT alone, on the admin page too', async () => {
+    for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
+      answers = [result(MEMBER), result(MEMBER)];
       assert.deepEqual(claim(await run(name, event(ON_ADMIN_PAGE)), 'tenants'), inEach('CHAT'));
+      assert.deepEqual(claim(await run(name, event()), 'tenants'), inEach('CHAT'));
     }
   });
 
@@ -320,21 +329,6 @@ describe('Post Login: the claims', () => {
       assert.deepEqual(claim(await run(LOGIN, eventWith(over, secrets)), 'tenants'), inEach('CHAT'));
     });
   }
-
-  it('never gives a person SCRIPT, wherever it is listed and however they sign in', async () => {
-    for (const roles of [['SCRIPT', 'CHAT'], ['CHAT', 'SCRIPT', 'EDITOR']]) {
-      for (const signIn of [ADMIN, MEMBER]) {
-        for (const over of [{}, ON_ADMIN_PAGE, { ...ON_ADMIN_PAGE, ...REFRESH }, { client: { client_id: SCRIPT_CLIENT } }]) {
-          for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
-            answers = [result(signIn)];
-            const tenants = claim(await run(name, event(over, listing({ ...SERVICE, roles }))), 'tenants') as Record<string, string[]>;
-            assert.deepEqual(Object.keys(tenants), [HOME, CABIN]);
-            for (const given of Object.values(tenants)) assert.ok(given.includes('CHAT') && !given.includes('SCRIPT'), String(given));
-          }
-        }
-      }
-    }
-  });
 
   it('counts bytes, allows exactly 4096, and leaves the names out one byte later', async () => {
     const sizeWith = async (name: string) => {
@@ -844,15 +838,15 @@ describe('SERVICES', () => {
       }
     });
 
-    it(`gives an admin their roles on their own service's admin page only, when it is listed ${order}`, async () => {
+    it(`gives an admin every role on their own service's admin page only, when it is listed ${order}`, async () => {
       const rolesFor = async (name: string, event: Json) => {
         answers = [result(ADMIN)];
         return claim(await run(name, event), 'tenants')[HOME];
       };
       const onOtherPage = { client: { client_id: OTHER_SERVICE.adminUiClientId } };
       for (const [name, event] of [[LOGIN, eventWith], [CONTINUE, sentForm]] as const) {
-        assert.deepEqual(await rolesFor(name, event(ON_ADMIN_PAGE, both)), ['EDITOR', 'CHAT']);
-        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...onOtherPage }, both)), ['CHAT', 'PUBLISHER']);
+        assert.deepEqual(await rolesFor(name, event(ON_ADMIN_PAGE, both)), SERVICE.roles);
+        assert.deepEqual(await rolesFor(name, event({ ...onOther, ...onOtherPage }, both)), OTHER_SERVICE.roles);
         assert.deepEqual(await rolesFor(name, event({ ...onOther, ...ON_ADMIN_PAGE }, both)), ['CHAT']);
         assert.deepEqual(await rolesFor(name, event(onOtherPage, both)), ['CHAT']);
         // The same when the token's service has no admin page of its own.
@@ -934,7 +928,7 @@ describe("with jwt-tenant-auth's real token check", () => {
         const outcome = await authenticate(set, tenant);
         assert.ok(outcome.ok);
         const { userId, tenantId, roles } = outcome.caller;
-        assert.deepEqual({ userId, tenantId, roles }, { userId: USER, tenantId: expected, roles: ['EDITOR', 'CHAT'] });
+        assert.deepEqual({ userId, tenantId, roles }, { userId: USER, tenantId: expected, roles: ['EDITOR', 'CHAT', 'SCRIPT'] });
       }
     }
   });

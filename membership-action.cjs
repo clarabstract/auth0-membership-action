@@ -335,8 +335,7 @@ function isInteractive(event, api) {
 
 function membershipClaims(event, service, { userId, role, tenancyGroups, defaultTenancyGroupId }) {
   const namespace = event.secrets.CLAIM_NAMESPACE;
-  // SCRIPT is for programs, so no person gets it, not even an admin.
-  const roles = role === 'ADMIN' && isAdminPageSignIn(event, service) ? service.roles.filter((r) => r !== SCRIPT_ROLE) : [CHAT_ROLE];
+  const roles = role === 'ADMIN' && isAdminPageSignIn(event, service) ? service.roles : [CHAT_ROLE];
   const byGroup = (value) => Object.fromEntries(tenancyGroups.map((g) => [g.tenancyGroupId, value(g)]));
   const claims = {
     [`${namespace}user_id`]: userId,
