@@ -1,0 +1,155 @@
+# Written unattended by an agent, partly from its coordinator's brief.
+# Nothing here has been approved by the owner.
+arguments-and-options.membership-action.cjs:
+  origin: own
+  added: "one self-contained CommonJS file with three handlers, as the membership stub has it"
+arguments-and-options.code-form.json:
+  origin: own
+  added: "the form ships as an importable file; one required, masked field named code of at most 200 characters"
+arguments-and-options.onExecutePostLogin(event, api):
+  origin: own
+  added: "one handler for logins and refreshes"
+arguments-and-options.onContinuePostLogin(event, api):
+  origin: own
+  added: "it repeats every check rather than carry state across the form, and never shows a second form"
+arguments-and-options.onExecuteCredentialsExchange(event, api):
+  origin: own
+  added: "as the membership stub does it"
+environment.CLAIM_NAMESPACE:
+  origin: own
+  added: "only checked to be set, as in the stub"
+environment.SERVICE_AUDIENCE:
+  origin: own
+  added: "one service per install"
+environment.TOKEN_ISSUER:
+  origin: own
+  added: "one secret for both the issuer sent and the token address; an https origin ending in /"
+environment.MEMBERSHIP_SERVICE_URL:
+  origin: own
+  added: "an https origin, with http on 127.0.0.1 for tests"
+environment.MEMBERSHIP_AUDIENCE:
+  origin: own
+  added: "a secret of its own, since it needn't be the service's address"
+environment.MEMBERSHIP_CLIENT_ID:
+  origin: own
+  added: "a client credential just for this call"
+environment.MEMBERSHIP_CLIENT_SECRET:
+  origin: own
+  added: "a client secret, the only truly secret value"
+environment.CODE_FORM_ID:
+  origin: own
+  added: "optional, so the Action works without a form"
+environment.ADMIN_UI_CLIENT_ID:
+  origin: own
+  added: "set together with SERVICE_ROLES, as in the stub"
+environment.SERVICE_ROLES:
+  origin: own
+  added: "the form of the list, as in the stub"
+environment.HOUSEHOLD_ID:
+  origin: own
+  added: "as in the stub"
+environment.SCRIPT_CLIENT_ID:
+  origin: own
+  added: "as in the stub"
+environment.SCRIPT_USER_ID:
+  origin: own
+  added: "as in the stub"
+reads.event.resource_server.identifier:
+  origin: own
+  added: "the field that tells which service a token is for"
+reads.event.user.user_id:
+  origin: own
+  added: "it is the subject sent; a login without one is refused"
+reads.event.user.identities:
+  origin: own
+  added: "any number but one is refused, whatever the provider"
+reads.event.user.email:
+  origin: own
+  added: "google-oauth2 is what counts as Google; only a verified address is sent"
+reads.event.client.client_id:
+  origin: own
+  added: "the client counts for roles only together with the protocol"
+reads.event.transaction.protocol:
+  origin: own
+  added: "only oidc-basic-profile gives more than CHAT or a form"
+reads.event.transaction.prompt:
+  origin: own
+  added: "which logins count as interactive"
+reads.event.prompt:
+  origin: own
+  added: "white space trimmed, 200 characters at most, and the form's ID has to match"
+reads.membership-service resolveSignIn:
+  origin: own
+  added: "the JSON-RPC call's form, from the callee's draft"
+reads.membership-service answers:
+  origin: own
+  added: "what a good answer is; anything else refuses the sign-in"
+reads.api.cache:
+  origin: own
+  added: "kept until 5 minutes before expiry; a failing cache counts as empty"
+reads.Auth0 oauth/token:
+  origin: own
+  added: "one more try after a 401, and 15 seconds for all calls in a run"
+writes.<ns>tenants:
+  origin: own
+  added: "CHAT for every household but an admin's on the admin page"
+writes.<ns>tenant_names:
+  origin: own
+  added: "left out whole when the claims would be over 4096 bytes"
+writes.api.prompt.render:
+  origin: own
+  added: "nothing about the login is given to the form"
+writes.membership-service useSignInCode:
+  origin: own
+  added: "called once per form, alike for both kinds of code"
+writes.api.access.deny:
+  origin: own
+  added: "fixed sentences, the same for everyone who ends the same way"
+writes.log:
+  origin: own
+  added: "one line about a failed call, so an outage can be told from a wrong setup"
+writes.nothing else:
+  origin: own
+  added: "no other effect"
+"exit-codes.unchanged: another service":
+  origin: own
+  added: "an unset SERVICE_AUDIENCE refuses nothing, as in the stub"
+"exit-codes.denied: secrets":
+  origin: own
+  added: "everyone is refused, and the secrets at fault are named"
+"exit-codes.unchanged: not known":
+  origin: own
+  added: "as in the stub"
+"exit-codes.denied: identity":
+  origin: own
+  added: "refused before the membership service is asked"
+exit-codes.form shown:
+  origin: own
+  added: "only for an interactive login"
+"exit-codes.denied: invite needed":
+  origin: own
+  added: "also when no form is set up"
+"exit-codes.denied: code":
+  origin: own
+  added: "one form per login: another try means signing in again"
+"exit-codes.denied: try again":
+  origin: own
+  added: "which failures count"
+"exit-codes.denied: size":
+  origin: own
+  added: "refused, never shortened, as jwt-tenant-auth's contract says"
+exit-codes.rejects:
+  origin: own
+  added: "no error is caught but the Action's own calls' and the cache's"
+writes.<ns>user_id:
+  origin: from-solution
+  requirements:
+    - framework-runtime:requirements.memberships.one-sign-in
+writes.<ns>default_tenant:
+  origin: from-solution
+  requirements:
+    - framework-runtime:requirements.memberships.current-households-in-token
+exit-codes.claims set:
+  origin: from-solution
+  requirements:
+    - framework-runtime:requirements.memberships.current-households-in-token

@@ -1,0 +1,73 @@
+format: https://github.com/clarabstract/solution-planner/blob/v0.3/references/solution-spec-format.md
+solution: framework-runtime
+
+components:
+  auth0-membership-action:
+    kind: script
+    action: build
+    purpose: >
+      Puts a person's households, as the membership service gives
+      them, into the tokens of the service it is installed for
+    owns:
+      - asking the membership service at each sign-in and renewal
+      - asking someone without access to the service for an invite
+        code, and passing it on
+      - refusing a sign-in that still has no access, and what the
+        person is then told
+      - refusing a sign-in when the membership service can't answer
+      - which of a service's roles an admin and a member get, through
+        the admin UI's app and through any other
+      - the fixed household and the role SCRIPT for the service's
+        script credential, without asking the membership service
+      - keeping its own credential for the membership service out of
+        tokens, messages and logs
+    does-not:
+      - store memberships
+      - choose the claims' names or shapes
+      - add scopes to a token or remove them
+      - touch another service's tokens, or the membership service's own
+    requirements:
+      - requirements.memberships.invited-people-only
+      - requirements.memberships.several-ways-to-sign-in
+      - requirements.memberships.one-sign-in
+      - requirements.memberships.current-households-in-token
+      - requirements.memberships.named-households
+    why-separate: >
+      A different trust boundary: it runs inside the token issuer
+
+connections:
+  setup-installs-membership-action:
+    from: components.service-deployment-setup
+    to: components.auth0-membership-action
+    uses:
+      - the Action's code
+      - the secrets it reads
+      - its installation rules
+    contract-owner: components.auth0-membership-action
+  action-asks-memberships:
+    from: components.auth0-membership-action
+    to: components.membership-service
+    uses:
+      - who a sign-in is and which households, with names and admin or
+        member, it is in for one service
+      - use an invite code, or a code for an existing account, for a
+        sign-in
+      - add a sign-in to the account of another one the person has
+        just made
+    contract-owner: components.membership-service
+  action-adds-claims:
+    from: components.auth0-membership-action
+    to: components.auth0
+    uses:
+      - add claims to a token being issued
+      - refuse a sign-in with a message
+      - show a form during a sign-in and read what was typed
+      - get and cache a client-credential token
+    contract-owner: components.auth0
+  action-follows-claims-mapping:
+    from: components.auth0-membership-action
+    to: components.jwt-tenant-auth
+    uses:
+      - the names and shapes of the claims the Auth0 mapping reads,
+        household names included
+    contract-owner: components.jwt-tenant-auth
