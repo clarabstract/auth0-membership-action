@@ -38,7 +38,7 @@ environment.TOKEN_ISSUER:
   added: "one secret for both the issuer sent and the token address; an https origin ending in /"
 environment.MEMBERSHIP_SERVICE_URL:
   origin: own
-  added: "an https origin, with http on 127.0.0.1 for tests"
+  added: "an https origin"
 environment.MEMBERSHIP_AUDIENCE:
   origin: own
   added: "a secret of its own, since it needn't be the service's address"
@@ -72,9 +72,9 @@ reads.event.client.client_id:
 reads.event.transaction.protocol:
   origin: own
   added: "only oidc-basic-profile gives more than CHAT or a form"
-reads.event.transaction.prompt:
+reads.api.redirect.canRedirect():
   origin: own
-  added: "which logins count as interactive"
+  added: "with the protocol, what makes a login interactive"
 reads.event.prompt:
   origin: own
   added: "white space trimmed, 200 characters at most, and the form's ID has to match"
@@ -86,10 +86,10 @@ reads.membership-service answers:
   added: "what a good answer is; anything else refuses the sign-in"
 reads.api.cache:
   origin: own
-  added: "kept until 5 minutes before expiry; a failing cache counts as empty"
+  added: "kept with the time it was asked for until 5 minutes before expiry; a failing cache counts as empty"
 reads.Auth0 oauth/token:
   origin: own
-  added: "one more try after a 401, and 10 seconds for all calls in a run"
+  added: "a refused token is replaced only when it is 10 minutes old, and 10 seconds for all calls in a run"
 writes.<ns>tenants:
   origin: own
   added: "every role for an admin on the admin page, and CHAT otherwise, in each group"
@@ -134,22 +134,22 @@ exit-codes.form shown:
   added: "also when no form is set up"
 "exit-codes.denied: address not verified":
   origin: own
-  added: "refused before the service is asked"
+  added: "refused before the service is asked, with a text of its own when there is no address"
 "exit-codes.denied: existing account":
   origin: own
-  added: "also after a code when the service says so again; an unknown provider is not named"
+  added: "only before a code is typed; an unknown provider is not named"
 "exit-codes.denied: code":
   origin: own
   added: "one form per login: another try means signing in again"
 "exit-codes.denied: try again":
   origin: own
-  added: "which failures count"
+  added: "which failures count, anything that throws included"
 "exit-codes.denied: size":
   origin: own
   added: "refused, never shortened, as jwt-tenant-auth's contract says"
 exit-codes.rejects:
   origin: own
-  added: "no error is caught but the Action's own calls' and the cache's"
+  added: "only when the refusal itself throws"
 writes.<ns>user_id:
   origin: from-solution
   requirements:

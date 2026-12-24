@@ -54,10 +54,20 @@ Whoever installs it sees to these things the Action can't check:
   whose name starts with `CLAIM_NAMESPACE`.
 - No app has a multi-resource refresh token policy, and nothing on
   the tenant links accounts automatically.
-- Every way to sign in that is turned on proves who the person is. The
-  Action takes any of them, and leaves it to the membership service
-  which account each belongs to. It never goes by an address to say
-  so.
+- The only ways to sign in that are turned on are ones whose word on
+  an address can be taken. The Action sends `verifiedEmail` whenever
+  Auth0 says the address is verified, and for any outside provider
+  Auth0 only repeats what that provider said. The membership service
+  then takes the address as that account's own. A false one lets
+  nobody in as someone else, but it tells which provider the real
+  owner signs in with, or keeps the address from them. These may be
+  turned on: Google, and Auth0's own email-and-password accounts, with
+  Auth0's verification mail. GitHub and personal Microsoft accounts
+  may be once a test login shows that an address the provider hasn't
+  confirmed comes out as not verified. These may not: a company
+  directory or any connection set to always call addresses verified,
+  and a custom, SAML or OpenID Connect connection whose operator can
+  write any address.
 
 ## Arguments and options
 
@@ -76,13 +86,13 @@ Auth0 calls only those of the Action's own trigger.
 
 Auth0 Action secrets, read as `event.secrets.<NAME>`. A secret is set
 when it is a non-empty string. Values are used as given: nothing is
-trimmed or changed in case. "Both" means both triggers. Credentials
-Exchange ignores the secrets of Post Login, so both Actions may be
-given all of them. Only `MEMBERSHIP_CLIENT_SECRET` is truly secret.
+trimmed or changed in case. "Both" means both triggers. Only
+`MEMBERSHIP_CLIENT_SECRET` is truly secret, and it is given to the
+Post Login Action alone. Credentials Exchange never reads a secret
+that isn't marked "Both".
 
 An ID in wire form is a `WireId` of jwt-tenant-auth's contract. A web
-address here starts with `https://`. One that starts with
-`http://127.0.0.1` is taken too, for tests.
+address here starts with `https://`.
 
 | Variable | Required | Meaning | Serves |
 | --- | --- | --- | --- |
@@ -91,7 +101,7 @@ address here starts with `https://`. One that starts with
 | `TOKEN_ISSUER` | yes | Post Login. The tenant's issuer: a web address with no path, ending in `/`. Sent as `issuer`, and `<TOKEN_ISSUER>oauth/token` is where the Action gets its own token | @spec(framework-runtime:requirements.memberships.one-sign-in) |
 | `MEMBERSHIP_SERVICE_URL` | yes | Post Login. The membership service's address: a web address with no path, with or without the `/` at the end | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `MEMBERSHIP_AUDIENCE` | yes | Both. The membership service's API identifier. Credentials Exchange only checks that `SERVICES` doesn't list it | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `MEMBERSHIP_CLIENT_ID` | yes | Post Login. The client ID of the credential the Action calls the membership service with | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `MEMBERSHIP_CLIENT_ID` | yes | Both. The client ID of the credential the Action calls the membership service with. Credentials Exchange only checks that `SERVICES` doesn't hold it | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `MEMBERSHIP_CLIENT_SECRET` | yes | Post Login. That credential's client secret | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `CODE_FORM_ID` | no | Post Login. The Auth0 ID of the code form: letters, digits, `_` and `-`. Without it nobody is asked for a code, and someone without access is refused | @spec(framework-runtime:requirements.memberships.invited-people-only) |
 
@@ -128,14 +138,14 @@ address here starts with `https://`. One that starts with
 
 An entry is at fault when a field in it is missing or not in this
 form, when it has a field not named here, or when a client ID in it is
-anywhere else in `SERVICES` too. Every entry that shares an audience
-or a client ID with another is at fault. A fault counts for its own
-service alone, and the other services go on working. An entry that
-isn't an object, or whose `audience` can't be read, belongs to no
-service that can be told, so its service's tokens are left unchanged.
-The one fault that reaches further is listing `MEMBERSHIP_AUDIENCE`:
-the Action's own token is then refused too, and every sign-in says to
-try again.
+`MEMBERSHIP_CLIENT_ID` or is anywhere else in `SERVICES` too. Every
+entry that shares an audience or a client ID with another is at fault.
+A fault counts for its own service alone, and the other services go on
+working. An entry that isn't an object, or whose `audience` can't be
+read, belongs to no service that can be told, so its service's tokens
+are left unchanged. The one fault that reaches further is listing
+`MEMBERSHIP_AUDIENCE`: the Action's own token is then refused too, and
+every sign-in says to try again.
 
 Auth0 allows a secret 4096 characters. Written with no spaces and a
 55-character audience, an entry with everything in it takes about 290,
@@ -186,10 +196,9 @@ is exact.
   value, a refresh's `oauth2-refresh-token` included, nobody gets
   more than `CHAT` and no form is shown.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
-- `event.transaction.prompt`: Post Login, and with it
-  `event.request.query.prompt` and `api.redirect.canRedirect()`. The
-  form is shown only when neither prompt holds `none` and
-  `canRedirect()` gives `true`.
+- `api.redirect.canRedirect()`: `onExecutePostLogin`. The form is
+  shown only when it gives `true`. Auth0 documents that it doesn't for
+  a refresh or a request with `prompt=none`.
   @spec(framework-runtime:requirements.memberships.invited-people-only)
 - `event.prompt`: the continue handler. The code is
   `event.prompt.fields.code`, with white space around it taken
@@ -214,16 +223,21 @@ is exact.
   an odd answer.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `api.cache`: Post Login. The Action's own token for the membership
-  service, under a key that names `MEMBERSHIP_CLIENT_ID`. It is kept
-  until 5 minutes before it expires, 24 hours at most, and not at
-  all when it is over 4096 bytes. Auth0 may drop it sooner. A cache
-  that fails counts as empty. Tenancy groups are never cached.
+  service and when it was asked for, under a key that names
+  `MEMBERSHIP_CLIENT_ID`. It is kept until 5 minutes before it
+  expires, 24 hours at most, and not at all when the two are over 4096
+  bytes. Auth0 may drop it sooner. A cache that fails counts as empty.
+  Tenancy groups are never cached.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `Auth0 oauth/token`: when no token is cached, a client credentials
   request with `MEMBERSHIP_CLIENT_ID`, `MEMBERSHIP_CLIENT_SECRET` and
-  `MEMBERSHIP_AUDIENCE`. When the membership service answers 401, the
-  token is dropped, a new one is asked for and the call is made once
-  more, and never a third time.
+  `MEMBERSHIP_AUDIENCE`. When the membership service answers 401 to a
+  cached token that was asked for 10 minutes ago or more, a new one is
+  asked for and the call is made once more. A 401 to a newer token
+  ends the run, and the token stays cached. So one run asks for one
+  token at most, and while the service refuses every token, one is
+  asked for every 10 minutes at most, however many people sign in,
+  as long as Auth0 keeps the cache.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 
 One handler run spends at most 10 seconds on all its calls together,
@@ -265,7 +279,7 @@ three always together.
 - `membership-service useSignInCode`: called once by the continue
   handler, as `resolveSignIn` is, with `code` besides. The Action
   can't tell an invite from a code that adds a way to sign in, and
-  treats them alike. A 401 is tried again as above.
+  treats them alike. A 401 is treated as above.
   @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in)
   @spec(framework-runtime:requirements.memberships.invited-people-only)
 - `api.access.deny`: refuses the login or token request with a
@@ -277,13 +291,13 @@ three always together.
   secret's value. Its wording may change.
   @spec(framework-runtime:requirements.memberships.invited-people-only)
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
-- `log`: one line, through `console.log`, when a sign-in is refused
-  because the membership service or the Action's own token request
-  failed, and whenever `SERVICES` as a whole can't be read. It names
-  the step and how it failed: an HTTP status, a JSON-RPC code, or that
-  it timed out, wasn't reached or answered oddly. It never holds a
-  code, an address, a name, an ID, a token, a credential or any part
-  of `SERVICES`. Nothing parses it, and nothing else is logged.
+- `log`: one line, through `console.log`, when a request is refused
+  with "try again", and whenever `SERVICES` as a whole can't be read.
+  It names the step and how it failed: an HTTP status, a JSON-RPC
+  code, that it timed out, wasn't reached or answered oddly, or only
+  that something unexpected failed. It never holds a code, an address,
+  a name, an ID, a token, a credential or any part of `SERVICES`.
+  Nothing parses it, and nothing else is logged.
   @spec(framework-runtime:requirements.memberships.current-groups-in-token)
 - `nothing else`: no claim on the ID token, no scope added or
   removed, and no change to the user's profile or metadata.
@@ -292,9 +306,9 @@ three always together.
 ## Exit codes
 
 A handler has no exit code. The first of these that applies is how it
-ends. No claim is set in any but `claims set`. The claims' size is the
-length in UTF-8 of one JSON object that holds them and nothing else,
-with no spaces between its parts.
+ends. Apart from `claims set`, only `denied: try again` may leave a
+claim set. The claims' size is the length in UTF-8 of one JSON object
+that holds them and nothing else, with no spaces between its parts.
 
 | Code | Meaning | Serves |
 | --- | --- | --- |
@@ -303,12 +317,12 @@ with no spaces between its parts.
 | `denied: secrets` | A shared secret the trigger needs is not set or not in the form Environment gives, or the service's own entry in `SERVICES` is at fault. The reason names every secret and every field of the entry at fault, whoever is asking. A fault in another service's entry changes nothing | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `unchanged: not known` | Credentials Exchange only. The credential is not the service's script, or the service has none. Another service's script is not known either | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `denied: identity` | Post Login. The user has no ID, or not exactly one identity | @spec(framework-runtime:requirements.memberships.one-sign-in) |
-| `denied: address not verified` | Post Login. An email-and-password login whose address isn't verified, whoever it is. The reason asks the person to verify the address and sign in again. The membership service isn't asked | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
+| `denied: address not verified` | Post Login. An email-and-password login whose address isn't verified, or that has none, whoever it is. The reason asks the person to verify the address and sign in again, or says that the account has no email address and to sign in another way. The membership service isn't asked | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
 | `form shown` | `onExecutePostLogin` only. The answer is `InviteNeeded`, `CODE_FORM_ID` is set and the login is interactive, as Reads says. The login waits for the form | @spec(framework-runtime:requirements.memberships.invited-people-only) |
 | `denied: invite needed` | `onExecutePostLogin` only. The answer is `InviteNeeded` with no `existingAccountProvider`, and no form can be shown. The reason says that an invite is needed | @spec(framework-runtime:requirements.memberships.invited-people-only) |
-| `denied: existing account` | Post Login. The answer is `InviteNeeded` with an `existingAccountProvider`, and no form can be shown or the form was already used. The reason says that the person already has an account here that signs in with that provider, by name for the ones the Action knows, and to sign in that way instead | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
-| `denied: code` | `onContinuePostLogin` only. The code can't be sent, or the answer is `CodeRefused`, or `InviteNeeded` with no `existingAccountProvider`. One reason for all of them, which says that an invite is needed and to sign in again to try another code. The form is not shown again in the same login | @spec(framework-runtime:requirements.memberships.invited-people-only) |
-| `denied: try again` | Post Login. The membership service or the Action's token request can't be reached, is too slow, refuses the Action or answers oddly. The reason says to try again shortly | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
+| `denied: existing account` | `onExecutePostLogin` only. The answer is `InviteNeeded` with an `existingAccountProvider`, and no form can be shown. The reason says that the person already has an account here that signs in with that provider, by name for the ones the Action knows, and to sign in that way instead | @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
+| `denied: code` | `onContinuePostLogin` only. The code can't be sent, or the answer is `CodeRefused` or `InviteNeeded`, whatever `existingAccountProvider` it has. One reason for all of them, which says that an invite is needed and to sign in again to try another code. The form is not shown again in the same login | @spec(framework-runtime:requirements.memberships.invited-people-only) |
+| `denied: try again` | Every handler. The membership service or the Action's token request can't be reached, is too slow, refuses the Action or answers oddly, or anything else in the handler throws. The reason says to try again shortly. A claim may have been set before the refusal, and no token is issued with it | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `denied: size` | The claims are over 4096 bytes even without `<ns>tenant_names`. Nothing is shortened | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
 | `claims set` | Every other case | @spec(framework-runtime:requirements.memberships.current-groups-in-token) |
-| `rejects` | No case is deliberate. An error thrown by Auth0's `api`, other than by its cache, reaches Auth0 unchanged, and Auth0 is relied on to refuse that login or token request | @spec(partly: "framework-runtime:requirements.memberships.current-groups-in-token") |
+| `rejects` | Only when Auth0's `api.access.deny` itself throws. That error reaches Auth0 unchanged | @spec(partly: "framework-runtime:requirements.memberships.current-groups-in-token") |

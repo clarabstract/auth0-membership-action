@@ -5,7 +5,8 @@ be built at once. The service's `spec/schema.graphql` replaces it.
 
 JSON-RPC 2.0, `POST <service address>/jsonrpc`, bearer token with the
 scope `<service name>:write`, role `SCRIPT`. Both are mutations declared
-idempotent, and both take:
+idempotent, so none takes an `idempotencyKey` and each call answers from
+what is stored at that moment. Both take:
 
 | Argument | Type | What it is |
 | --- | --- | --- |
@@ -13,28 +14,32 @@ idempotent, and both take:
 | `issuer` | `String!` | The token issuer, as in a token's `iss` |
 | `subject` | `String!` | The issuer's own ID for the login |
 | `email` | `String` | The Google address, only when the login is a Google one and the address is verified; otherwise left out |
-| `verifiedEmail` | `String` | The address of any login, only when Auth0 says it is verified; otherwise left out |
+| `verifiedEmail` | `String` | The address, when any provider says it is verified; otherwise left out |
 
 - `resolveSignIn(audience, issuer, subject, email, verifiedEmail)`
 - `useSignInCode(audience, issuer, subject, email, verifiedEmail, code: String!)`
 
-Both answer with a payload whose `signIn` is, on success:
+Each answers with a payload whose `signIn` is, on success:
 
 - `userId`: ID, the person's internal user ID
-- `role`: ADMIN or MEMBER, in the service asked about
+- `role`: `ADMIN` or `MEMBER`, in the service asked about
 - `defaultTenancyGroupId`: ID
 - `tenancyGroups`: a non-empty list of `{ tenancyGroupId: ID, name: String }`
 
 Or with one declared error:
 
 - `InviteNeeded`, from either: this login can't use this service, and no
-  waiting address matches it. Says nothing about why. Its field
-  `existingAccountProvider` is null, or the provider of an existing
-  account that has the verified address. An invite code then won't work
-  for this sign-in; a code made for that account does.
+  waiting address matches it. Says nothing about why. Its
+  `existingAccountProvider` (`String`, or null) is set only when the login
+  belongs to nobody and `verifiedEmail` is an address of an account that is
+  in use: that account's provider, such as `google-oauth2`.
 - `CodeRefused`, from `useSignInCode` only: the code is unknown, used,
-  lapsed, withdrawn or for another service, never saying which.
+  lapsed, withdrawn, for another service or not for this login, never
+  saying which.
 
-`resolveSignIn` accepts a waiting address by itself. `useSignInCode` for
-someone who can already use the service answers as `resolveSignIn` does and
-leaves the code unused.
+Nothing counts wrong codes, here or in the Action. A code has 80 random
+bits, which is what keeps it from being guessed.
+
+`resolveSignIn` accepts a waiting address by itself. `useSignInCode` takes
+invite codes and account codes. For someone who can already use the
+service it answers as `resolveSignIn` does and leaves the code unused.
