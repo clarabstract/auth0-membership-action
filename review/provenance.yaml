@@ -334,3 +334,34 @@ exit-codes.form shown:
 exit-codes.claims set:
   origin: own
   added: "skipping or failing the offered check never keeps out someone who gets in"
+finding:refused-session-blocks-advice:
+  origin: specialist
+  specialist: security
+  decision: "Upheld. People are told to sign out at <TOKEN_ISSUER>v2/logout, with nothing added to it: by a link on the choice, message code and code screens, and in the refusals that a new sign-in would repeat. Tried on the real tenant."
+  why: The next sign-in would silently reuse the refused login. The address comes from settings alone, and has no redirect to abuse.
+  checked:
+    - Auth0's logout guides and API reference, its support articles on denied logins and leaving a form
+    - That it ends the session with no returnTo needs a real tenant
+  date: 2026-12-25
+  of: tBDpbFuekWFhm8wI
+finding:protocol-after-form-assumed:
+  origin: specialist
+  specialist: security
+  decision: Upheld. Marked as an assumption and added to what is tried on the real tenant. The check stays.
+  why: "It fails safe: another value gives CHAT, never more."
+  checked:
+    - Auth0's event object, Rules redirect and Actions redirect pages
+  date: 2026-12-25
+  of: Qv8QooilsW_aDWYu
+finding:unknown-field-in-refusal:
+  origin: specialist
+  specialist: security
+  decision: Upheld. The refusal says only that a field isn't known, never what it is called.
+  why: An unknown field's name is free text from inside the settings, and anyone who tries to sign in sees the reason.
+  checked:
+    - "exit-codes.denied: secrets"
+    - writes.api.access.deny
+    - writes.log
+    - environment.SERVICES
+  date: 2026-12-25
+  of: D9GUKrtK75mWMTIX
