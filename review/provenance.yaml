@@ -3,165 +3,334 @@
 arguments-and-options.membership-action.cjs:
   origin: own
   added: "one self-contained CommonJS file with three handlers, as the membership stub has it"
-arguments-and-options.code-form.json:
-  origin: own
-  added: "the form ships as an importable file; one required, masked field named code of at most 200 characters"
 arguments-and-options.onExecutePostLogin(event, api):
-  origin: own
-  added: "one handler for logins and refreshes"
-arguments-and-options.onContinuePostLogin(event, api):
-  origin: own
-  added: "it repeats every check rather than carry state across the form, and never shows a second form"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 arguments-and-options.onExecuteCredentialsExchange(event, api):
-  origin: own
-  added: "as the membership stub does it"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 environment.CLAIM_NAMESPACE:
   origin: own
   added: "only checked to be set, as in the stub"
 environment.SERVICES:
   origin: own
-  added: "one JSON secret for every service, so that one install serves all"
+  added: "one JSON secret for every service; a fault counts for its own service alone, except that listing the membership audience refuses everyone; 4096 characters hold 13 full services"
 environment.SERVICES audience:
-  origin: own
-  added: "what makes an audience a fault"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 environment.SERVICES adminUiClientId:
-  origin: own
-  added: "set together with roles"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 environment.SERVICES roles:
-  origin: own
-  added: "a JSON list of GraphQL names that has CHAT in it, since everyone let in has CHAT"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 environment.SERVICES script:
-  origin: own
-  added: "an object, left out for a service with no script"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 environment.TOKEN_ISSUER:
-  origin: own
-  added: "one secret for both the issuer sent and the token address; an https origin ending in /"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "It meets security conditions 12, 13 and 14, and an address nobody vouches for is sent as such."
+  checked: ["Auth0's page on verified email, Discord's user object, the membership schema"]
+  date: 2026-12-25
 environment.MEMBERSHIP_SERVICE_URL:
-  origin: own
-  added: "an https origin"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 environment.MEMBERSHIP_AUDIENCE:
-  origin: own
-  added: "a secret of its own, since it needn't be the service's address"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 environment.MEMBERSHIP_CLIENT_ID:
-  origin: own
-  added: "a client credential just for this call"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 environment.MEMBERSHIP_CLIENT_SECRET:
-  origin: own
-  added: "a client secret, the only truly secret value"
-environment.CODE_FORM_ID:
-  origin: own
-  added: "optional, so the Action works without a form"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 reads.event.resource_server.identifier:
-  origin: own
-  added: "the field that tells which service a token is for"
+  origin: specialist
+  specialist: security
+  decision: "An absent API leaves the token unchanged, the assumption about refreshes is stated, and it is tried before a second service is listed."
+  why: "If Auth0 named another API at a refresh, someone removed from one service could keep a CHAT token for it."
+  checked: ["Auth0's event object and multi-resource refresh token pages. The behaviour itself needs a real tenant"]
+  date: 2026-12-25
 reads.event.user.user_id:
-  origin: own
-  added: "it is the subject sent; a login without one is refused"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "It meets security conditions 12, 13 and 14, and an address nobody vouches for is sent as such."
+  checked: ["Auth0's page on verified email, Discord's user object, the membership schema"]
+  date: 2026-12-25
 reads.event.user.identities:
-  origin: own
-  added: "any number but one is refused, whatever the provider"
-reads.event.user.email:
-  origin: own
-  added: "google-oauth2 is what counts as Google; only a verified address is sent"
-reads.event.user.email_verified:
-  origin: own
-  added: "provider auth0 is what counts as an email-and-password login"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "It meets security conditions 12, 13 and 14, and an address nobody vouches for is sent as such."
+  checked: ["Auth0's page on verified email, Discord's user object, the membership schema"]
+  date: 2026-12-25
 reads.event.client.client_id:
-  origin: own
-  added: "the client counts for roles only together with the protocol"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 reads.event.transaction.protocol:
-  origin: own
-  added: "only oidc-basic-profile gives more than CHAT or a form"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 reads.api.redirect.canRedirect():
-  origin: own
-  added: "with the protocol, what makes a login interactive"
-reads.event.prompt:
-  origin: own
-  added: "white space trimmed, 200 characters at most, and the form's ID has to match"
-reads.membership-service resolveSignIn:
-  origin: own
-  added: "the JSON-RPC call's form, from the callee's draft"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "A refused sign-in leaves an Auth0 session, but every sign-in asks again, and one that needs a screen is refused."
+  checked: ["Auth0's post-login API page, security conditions 16 and 31"]
+  date: 2026-12-25
 reads.membership-service answers:
-  origin: own
-  added: "what a good answer is; anything else refuses the sign-in"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 reads.api.cache:
-  origin: own
-  added: "kept with the time it was asked for until 5 minutes before expiry; a failing cache counts as empty"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 reads.Auth0 oauth/token:
   origin: own
   added: "a refused token is replaced only when it is 10 minutes old, and 10 seconds for all calls in a run"
 writes.<ns>tenants:
-  origin: own
-  added: "every role for an admin on the admin page, and CHAT otherwise, in each group"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 writes.<ns>tenant_names:
   origin: own
   added: "left out whole when the claims would be over 4096 bytes"
-writes.api.prompt.render:
-  origin: own
-  added: "one fixed explanation goes into the form, as a shared variable"
-writes.membership-service useSignInCode:
-  origin: own
-  added: "called once per form, alike for both kinds of code"
 writes.api.access.deny:
-  origin: own
-  added: "fixed sentences, the same for everyone who ends the same way"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "A provider is named only once the address is verified, the reason says nothing about a code, and settings are named but never their values."
+  checked: ["The schema's errors, security condition 15, Auth0's page on deny"]
+  date: 2026-12-25
 writes.log:
   origin: own
   added: "one line about a failed call or an unreadable SERVICES, so an outage can be told from a wrong setup"
 writes.nothing else:
-  origin: own
-  added: "no other effect"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 "exit-codes.unchanged: services unreadable":
-  origin: own
-  added: "nothing is written or refused, and a line is logged"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 "exit-codes.unchanged: another service":
-  origin: own
-  added: "an audience that isn't listed is left alone"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 "exit-codes.denied: secrets":
-  origin: own
-  added: "everyone signing in to that service is refused, and the secrets or fields at fault are named"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "A provider is named only once the address is verified, the reason says nothing about a code, and settings are named but never their values."
+  checked: ["The schema's errors, security condition 15, Auth0's page on deny"]
+  date: 2026-12-25
 "exit-codes.unchanged: not known":
-  origin: own
-  added: "as in the stub"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 "exit-codes.denied: identity":
-  origin: own
-  added: "refused before the membership service is asked"
-"exit-codes.denied: verified address needed":
-  origin: own
-  added: "no form, and the same reason before and after a code"
-exit-codes.form shown:
-  origin: own
-  added: "only for an interactive login"
-"exit-codes.denied: invite needed":
-  origin: own
-  added: "also when no form is set up"
-"exit-codes.denied: address not verified":
-  origin: own
-  added: "refused before the service is asked, with a text of its own when there is no address"
-"exit-codes.denied: existing account":
-  origin: own
-  added: "only before a code is typed; an unknown provider is not named"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "It meets security conditions 12, 13 and 14, and an address nobody vouches for is sent as such."
+  checked: ["Auth0's page on verified email, Discord's user object, the membership schema"]
+  date: 2026-12-25
 "exit-codes.denied: code":
   origin: own
   added: "one form per login: another try means signing in again"
 "exit-codes.denied: try again":
-  origin: own
-  added: "which failures count, anything that throws included"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 "exit-codes.denied: size":
   origin: own
   added: "refused, never shortened, as jwt-tenant-auth's contract says"
 exit-codes.rejects:
-  origin: own
-  added: "only when the refusal itself throws"
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
 writes.<ns>user_id:
-  origin: from-solution
-  requirements:
-    - framework-runtime:requirements.memberships.one-sign-in
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
 writes.<ns>default_tenant:
-  origin: from-solution
-  requirements:
-    - framework-runtime:requirements.memberships.current-groups-in-token
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Values come only from settings and Auth0's event, admin roles need the exact admin app and an ADMIN answer, and broken settings give unusable tokens, not more access."
+  checked: ["Security conditions 17, 24 and 30, the membership schema, the stub contract and Auth0's event object page"]
+  date: 2026-12-25
+arguments-and-options.sign-in-form.json:
+  origin: own
+  added: "one form holds every screen, since Auth0 allows one per login; the four starts and their screens, 3 resends a minute apart, masked fields, two flows and no stored credential, in the dashboard import format"
+arguments-and-options.onContinuePostLogin(event, api):
+  origin: specialist
+  specialist: security
+  decision: "A form that started at an address check and didn't verify the address always ends refused, without asking the membership service. The rest of the order stands."
+  why: "Someone who signed up with another's address could leave the form open until its holder takes the password over, and then be let in as them."
+  checked: ["Auth0's one-hour login limit, its page on password changes, and security condition 15"]
+  date: 2026-12-25
+environment.SIGN_IN_FORM_ID:
+  origin: own
+  added: "required, since a new sign-in with an unconfirmed address has no other way to our message"
+environment.SERVICES name:
+  origin: own
+  added: "each service has a name in the settings; only the simple faults are checked here"
+reads.event.user.email:
+  origin: specialist
+  specialist: security
+  decision: "The item stands. The installer has both connections sync the profile at each login, and checks any further provider the same way."
+  why: "A stale address could be vouched for after the person stopped holding it."
+  checked: ["Auth0's page on syncing profile attributes. That it covers email_verified is inferred"]
+  date: 2026-12-25
+reads.event.user.email_verified:
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "It meets security conditions 12, 13 and 14, and an address nobody vouches for is sent as such."
+  checked: ["Auth0's page on verified email, Discord's user object, the membership schema"]
+  date: 2026-12-25
+reads.event.prompt:
+  origin: specialist
+  specialist: security
+  decision: "Relying on vars is right. Only the flow that checks the code sets verified_address, no field shares a var's name, and tampering is tried on the real tenant."
+  why: "Forged proof would let anyone mark any address as verified."
+  checked: ["Auth0's pages on form variables, render, flow logic and nodes. Not documented: resistance to replay and forced jumps"]
+  date: 2026-12-25
+reads.contracts.membership-service.schema.Mutation.resolveSignIn:
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
+writes.api.prompt.render:
+  origin: own
+  added: "four starts for one form, and a random reference for each time it is shown"
+writes.message:
+  origin: specialist
+  specialist: security
+  decision: "10 tries per code are accepted as a few. The real totals, 4 messages and 40 tries, are stated, and repeated mail is narrowed by the installer's settings."
+  why: "A lucky guess is 1 in 25,000 per sign-in and lets nobody into an account. No cap across logins is worth its cost."
+  checked: ["Auth0's data verification, brute-force, IP throttling and cache pages, support and community answers on tries and lifetime"]
+  date: 2026-12-25
+writes.contracts.membership-service.schema.Mutation.makeServiceKnown:
+  origin: own
+  added: "called at every login, and a failure never stops anyone"
+writes.contracts.membership-service.schema.Mutation.recordVerifiedAddress:
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
+writes.contracts.membership-service.schema.Mutation.useSignInCode:
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
+  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
+  date: 2026-12-25
+exit-codes.form shown:
+  origin: own
+  added: "someone who already gets in is offered the check at every interactive login until the address is verified"
+"exit-codes.denied: no address":
+  origin: own
+  added: "a reason of its own when there is no address to verify"
+"exit-codes.denied: verified address needed":
+  origin: own
+  added: "one reason per provider, also when a form can't be shown"
+"exit-codes.denied: invite needed":
+  origin: own
+  added: "also after verifying with no code typed"
+"exit-codes.denied: existing account":
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written."
+  why: "A provider is named only once the address is verified, the reason says nothing about a code, and settings are named but never their values."
+  checked: ["The schema's errors, security condition 15, Auth0's page on deny"]
+  date: 2026-12-25
 exit-codes.claims set:
-  origin: from-solution
-  requirements:
-    - framework-runtime:requirements.memberships.current-groups-in-token
+  origin: own
+  added: "skipping or failing the offered check never keeps out someone who gets in"

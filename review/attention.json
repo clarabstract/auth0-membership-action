@@ -1,0 +1,1499 @@
+{
+  "version": 1,
+  "reviewer": "clara",
+  "skill": "spec-component",
+  "scope": "auth0-membership-action",
+  "rated": "2026-12-25",
+  "items": {
+    "arguments-and-options.membership-action.cjs": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent chose the single-file form; requirements give only the behaviour"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Follows the form the membership stub already has"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Packaging that can change without callers noticing"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "General architecture, with no user-visible choice"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "arguments-and-options.onExecutePostLogin(event, api)": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "One handler for logins and refreshes, as the stub has it"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Both sign-in and renewal behaviour hang on it"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "arguments-and-options.onExecuteCredentialsExchange(event, api)": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Mirrors the stub and the requirement that the script keeps one fixed group"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It decides what a machine credential is given, at high stakes"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "arguments-and-options.sign-in-form.json": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Requirements ask for the screens; the form layout, resends and flows are the agent's"
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "No trial or source shows Auth0 forms can send and check a code with no stored credential, or be imported this way"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Every screen a person sees, and the setup installs this exact format"
+        },
+        "leverage": {
+          "value": "high",
+          "why": "Screens, wording flow and usability are the reviewer's"
+        }
+      },
+      "specialist": null,
+      "level": "review",
+      "route": "reviewer",
+      "step": 3
+    },
+    "arguments-and-options.onContinuePostLogin(event, api)": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "A form that started at an address check and didn't verify the address always ends refused, without asking the membership service. The rest of the order stands."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "The call order follows the copied condition on address matches and codes"
+        },
+        "impact": {
+          "value": "high",
+          "why": "A wrong order could use a code or reveal a match before verification"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.CLAIM_NAMESPACE": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Claim names come from the called contract; the check is the agent's"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Checked only for being set, as in the stub"
+        },
+        "impact": {
+          "value": "low",
+          "why": "A wrong value is refused by services and easy to fix"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "A settings detail outside the specialties"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "environment.SERVICES": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent chose one JSON secret and how faults in it spread"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "One secret for all services is reasoned, with its size limit stated; a secret per service was not weighed"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "The setup writes this format, and it caps how many services fit"
+        },
+        "leverage": {
+          "value": "high",
+          "why": "General architecture: how services are configured and how a fault spreads"
+        }
+      },
+      "specialist": null,
+      "level": "maybe",
+      "route": "reviewer",
+      "step": 4
+    },
+    "environment.SERVICES name": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "The called contract takes a name; its local checks and use in the form are the agent's"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Limits follow the membership service, which refuses a few more and that case is stated"
+        },
+        "impact": {
+          "value": "low",
+          "why": "A display name, easy to change in settings"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "People see it in the form and message"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "environment.SERVICES audience": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Uniqueness and the one wider fault are spelled out"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Audience decides which service a token is treated as, at high stakes"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.SERVICES adminUiClientId": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Follows the copied condition on the one admin app per audience"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It decides which app can yield admin roles"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.SERVICES roles": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Requiring CHAT follows from everyone let in having it"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A wrong list withholds or adds roles on the admin page"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.SERVICES script": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Same values the stub takes for its script credential"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It fixes the identity and group a script acts in"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.TOKEN_ISSUER": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "One value for issuer and token endpoint, with the custom domain case stated"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A change later makes every known person a stranger"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.MEMBERSHIP_SERVICE_URL": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Plain https origin"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "The Action's token is sent here"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.MEMBERSHIP_AUDIENCE": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Reason for a separate setting is given"
+        },
+        "impact": {
+          "value": "low",
+          "why": "A wrong value fails every sign-in visibly"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.MEMBERSHIP_CLIENT_ID": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "A credential of its own is the narrow choice"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Sharing it with another use would widen who can call the membership service"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.MEMBERSHIP_CLIENT_SECRET": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Only the trigger that calls out is given the secret"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Leaking it lets someone act as the Action"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "environment.SIGN_IN_FORM_ID": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent made the form ID a required secret"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Required for a stated reason"
+        },
+        "impact": {
+          "value": "low",
+          "why": "A missing value is refused and named"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "A settings detail"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "reads.event.resource_server.identifier": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "An absent API leaves the token unchanged, the assumption about refreshes is stated, and it is tried before a second service is listed."
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "Stated as fact on refresh too, though the stub contract calls that an undocumented assumption; not said or tried here"
+        },
+        "impact": {
+          "value": "high",
+          "why": "If it named another API on renewal, one service's roles could reach another's token"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.event.user.user_id": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "The auth0| prefix marks the one password provider the setup allows"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It is who the person is, and picks out password sign-ins"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.event.user.identities": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the copied condition on linked identities"
+        },
+        "impact": {
+          "value": "high",
+          "why": "A linked identity could sign in as another person"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.event.client.client_id": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Follows the copied condition on apps, with the protocol check added"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It gates admin roles"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.event.transaction.protocol": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Only an authorization code sign-in gets more, the narrow choice"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Other login types get CHAT and no form"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.api.redirect.canRedirect()": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Rests on documented Auth0 behaviour and matches the copied condition on silent sign-ins"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A wrong reading shows a form where none can appear, or refuses needlessly"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.membership-service answers": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Anything unexpected refuses, and it matches the called contracts"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Accepting a bad answer would put wrong groups in tokens"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.api.cache": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Cache limits are stated and a failing cache is safe"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Only affects how often a token is asked for"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.Auth0 oauth/token": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent chose the retry and time limits"
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "The 10-minute retry figure has no source, and Auth0's machine token quota on a free plan is not weighed"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Using up a token quota would stop sign-ins and scripts for a while"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "General architecture, with tunable numbers"
+        }
+      },
+      "specialist": null,
+      "level": "maybe",
+      "route": "reviewer",
+      "step": 3
+    },
+    "reads.event.user.email": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "The item stands. The installer has both connections sync the profile at each login, and checks any further provider the same way."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Sent as the provider gave it, as the called contract asks"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "It is where codes go and what matching uses"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "The called contract and copied conditions fix it"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.event.user.email_verified": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the copied condition and the called contract"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Trusting the flag for passwords would let someone claim another's address"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.event.prompt": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Relying on vars is right. Only the flow that checks the code sets verified_address, no field shares a var's name, and tampering is tried on the real tenant."
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "That the browser can never set the verified address rests on Auth0 behaviour with no source or trial given"
+        },
+        "impact": {
+          "value": "high",
+          "why": "If it could be set from outside, any address could be marked verified"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "reads.contracts.membership-service.schema.Mutation.resolveSignIn": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Arguments and call shape match the called contracts"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A wrong call fails every sign-in, visibly"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.<ns>user_id": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Claim is fixed by the token check contract"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It is the identity every service trusts"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.<ns>default_tenant": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Claim is fixed by the token check contract"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "It picks the group a request runs in by default"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.<ns>tenants": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Roles follow the requirement on the admin page and elsewhere"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It is what every service grants access by, at high stakes"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.<ns>tenant_names": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Names are required; dropping them for size follows the called contract"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Size rule is the one the token check contract sets"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Names are display only"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Nothing to choose beyond the called contract"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "writes.api.access.deny": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Fixed sentences with no event data"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Wording may change at any time"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.log": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent chose what is logged"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Contents are listed and exclude personal and secret values"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Easy to change, nothing parses it"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "Affects how an outage is diagnosed"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "writes.nothing else": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the plan's limit on scopes and the copied condition on ID tokens"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "An extra effect would reach every service"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.api.prompt.render": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Requirements give what is told; the four starts and variables are the agent's"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Starting points and explanations follow the requirements"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "It decides what a person is told when a sign-in cannot use a service"
+        },
+        "leverage": {
+          "value": "high",
+          "why": "What people are told is the reviewer's"
+        }
+      },
+      "specialist": null,
+      "level": "maybe",
+      "route": "reviewer",
+      "step": 4
+    },
+    "writes.message": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "10 tries per code are accepted as a few. The real totals, 4 messages and 40 tries, are stated, and repeated mail is narrowed by the installer's settings."
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "Nothing limits how many messages repeated sign-ins can send to one address or add up guesses; Auth0 limits are unsourced"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Unasked mail to strangers, or a guessed code that verifies another person's address"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.contracts.membership-service.schema.Mutation.makeServiceKnown": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Making a service known is in the plan; when and how failures count are the agent's"
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "Said never to stop anyone, yet shares the 10-second budget with the sign-in call, and their order is not given"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A slow call could fail sign-ins that would have worked"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "General architecture"
+        }
+      },
+      "specialist": null,
+      "level": "maybe",
+      "route": "reviewer",
+      "step": 3
+    },
+    "writes.contracts.membership-service.schema.Mutation.recordVerifiedAddress": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the called contract's order"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It marks an address verified for good"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "writes.contracts.membership-service.schema.Mutation.useSignInCode": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the called contract, which takes both kinds of code"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A wrong call would burn or refuse codes"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.unchanged: services unreadable": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Reason is given and services refuse an unchanged token"
+        },
+        "impact": {
+          "value": "high",
+          "why": "It decides what every token on the tenant gets when settings break"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.unchanged: another service": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the plan and the copied condition on other APIs"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Touching other tokens would break other services"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.denied: secrets": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Follows the stub in naming settings at fault to whoever asks"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Strangers can learn setting names, never values"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.unchanged: not known": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "As the stub does"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "An unknown credential must get nothing"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.denied: identity": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Matches the copied condition"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Letting it through could sign in as the wrong person"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.form shown": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Requirements give the other starts; the repeated offer is the agent's"
+        },
+        "uncertainty": {
+          "value": "high",
+          "why": "Offers the check at every login to someone already let in; the requirement says verifying is asked once and names no such offer"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "People could get an extra screen at each sign-in"
+        },
+        "leverage": {
+          "value": "high",
+          "why": "Functionality and usability"
+        }
+      },
+      "specialist": null,
+      "level": "review",
+      "route": "reviewer",
+      "step": 2
+    },
+    "exit-codes.denied: no address": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent gave this case its own reason"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Only possible answer when there is nothing to verify"
+        },
+        "impact": {
+          "value": "low",
+          "why": "A rare case with wording that can change"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "Small usability matter"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "exit-codes.denied: verified address needed": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Requirements give verification; the reason per provider is the agent's"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Follows the requirement's two ways to verify"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Wording of one refusal"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "Small usability matter"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "exit-codes.denied: existing account": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Same reason with or without a code, the safe choice"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "A differing reason would hint whether a code was good"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.denied: code": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Requirements ask for one code screen; no retry is the agent's"
+        },
+        "uncertainty": {
+          "value": "medium",
+          "why": "A mistyped code means signing in again; checking it inside the form was not weighed"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Every invited person with a typo hits it, and changing it reshapes the form"
+        },
+        "leverage": {
+          "value": "high",
+          "why": "Usability of the invite flow"
+        }
+      },
+      "specialist": null,
+      "level": "review",
+      "route": "reviewer",
+      "step": 3
+    },
+    "exit-codes.denied: invite needed": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Requirement gives the message; covering a skipped code is the agent's"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Follows the requirement on what a refused person is told"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Wording of one refusal"
+        },
+        "leverage": {
+          "value": "medium",
+          "why": "Small usability matter"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "exit-codes.denied: try again": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Fails closed, as the requirement asks"
+        },
+        "impact": {
+          "value": "high",
+          "why": "Going through instead would issue tokens on guessed groups"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    },
+    "exit-codes.denied: size": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "The token check contract fixes refusing without shortening"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Fixed by the token check contract"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Far from reachable with one tenancy group"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Nothing to choose"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 4
+    },
+    "exit-codes.claims set": {
+      "factors": {
+        "decided": {
+          "value": "partly",
+          "origin": "own",
+          "why": "Agent chose that skipping or failing the offer lets them in"
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "An optional check that never blocks matches the requirements"
+        },
+        "impact": {
+          "value": "medium",
+          "why": "Decides whether skipping the check keeps anyone out"
+        },
+        "leverage": {
+          "value": "high",
+          "why": "What happens to a person is the reviewer's"
+        }
+      },
+      "specialist": null,
+      "level": "maybe",
+      "route": "reviewer",
+      "step": 4
+    },
+    "exit-codes.rejects": {
+      "factors": {
+        "decided": {
+          "value": "yes",
+          "origin": "specialist",
+          "date": "2026-12-25",
+          "why": "Accepted as written."
+        },
+        "uncertainty": {
+          "value": "low",
+          "why": "Only if Auth0's own refusal throws"
+        },
+        "impact": {
+          "value": "low",
+          "why": "Very unlikely path"
+        },
+        "leverage": {
+          "value": "low",
+          "why": "Security mechanism, which the security specialist decides alone"
+        }
+      },
+      "specialist": null,
+      "level": "skip",
+      "route": "reviewer",
+      "step": 1
+    }
+  }
+}
