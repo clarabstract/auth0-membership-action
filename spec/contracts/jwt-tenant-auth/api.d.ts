@@ -140,11 +140,18 @@ export type Auth0CallerClaims<Namespace extends string> = {
 
 /**
  * Tenants' names, by tenant ID: text a person chose, to show to
- * people as plain text and for nothing else. Two tenants may have the
- * same name. Never decide anything by a name, never pick a tenant by
- * one, and never put one where a chat model reads it.
+ * people as plain text and for nothing else. A tenant without a name
+ * isn't in it: show its ID instead. Two tenants may have the same
+ * name, and a name may look like another tenant's ID, so where a
+ * person picks a tenant, show its ID beside its name. Keep a name's
+ * writing direction from reordering the text around it, as HTML's
+ * `bdi` element does. Never decide anything by a name, never pick a
+ * tenant by one, and never put one where a chat model reads it, such
+ * as an MCP tool's description or its tenant argument's schema.
  */
-export type TenantNames = { readonly [tenantId: WireId]: string };
+export type TenantNames = {
+  readonly [tenantId: WireId]: string | undefined;
+};
 
 /** Reads Auth0's tokens, as `Auth0CallerClaims` says. */
 export interface Auth0ClaimsMapping {
@@ -302,7 +309,12 @@ export interface Authenticated {
  * read on. It can offer `tenants` as the choices, and gets the caller
  * from `authenticateInTenant` once a tenant is named. Until then no
  * operation runs, and one that names no tenant is answered as bad
- * input. Any other surface answers bad input at once.
+ * input. Any other surface answers bad input at once, and runs no
+ * operation. Only one that serves a page a person uses, such as the
+ * admin page, may give `tenants` and `tenantNames` with that answer,
+ * beside `message` and never in it, so that the person can choose one
+ * and ask again with the header. Names never go where a chat model
+ * could read them.
  */
 export interface TenantNotNamed {
   readonly ok: false;
@@ -407,22 +419,27 @@ export type AuthenticateResult =
  * that is missing or isn't a string grants no scope. None of these
  * makes a token invalid.
  *
- * **What the tenants are called.** The names claim changes nothing
- * above, whatever it holds: it never makes a token invalid, and never
- * changes the outcome, the caller or the tenants listed. A names
- * claim that is missing, isn't a JSON object, or takes more than 4096
- * bytes as JSON with no spaces between its parts, gives no names. In
+ * **What the tenants are called.** In a token of at most 8192
+ * characters, the names claim changes nothing above, whatever it
+ * holds: it never makes a token invalid, and never changes the
+ * outcome, the caller or the tenants listed. A names claim that is
+ * missing, isn't a JSON object, or takes more than 4096 bytes in
+ * UTF-8 as JSON with no spaces between its parts, gives no names. In
  * any other, an entry is ignored by itself, and the others still
  * count, when:
  *
  * - its key isn't an ID, or isn't a listed tenant;
  * - another key is the same ID in different case, and then neither
- *   counts; or
+ *   counts;
  * - its value isn't a string of at most 64 characters, as
- *   JavaScript's `length` counts them, with at least one letter,
- *   number, punctuation mark or symbol, and no line breaks, other
- *   control characters, unpaired surrogates or characters that only
- *   set the writing direction (U+061C, U+200E, U+200F, U+202A to
+ *   JavaScript's `length` counts them;
+ * - it has nothing that shows: no letter, number, punctuation mark or
+ *   symbol (the Unicode general categories L, N, P and S), where the
+ *   blank ones U+115F, U+1160, U+2800, U+3164 and U+FFA0 don't
+ *   count; or
+ * - it has a control character, a line or paragraph separator or an
+ *   unpaired surrogate (Cc, Zl, Zp and Cs), or a character that only
+ *   sets the writing direction (U+061C, U+200E, U+200F, U+202A to
  *   U+202E and U+2066 to U+2069).
  *
  * Every other name is passed on as written. Names are never compared
@@ -454,8 +471,9 @@ export type AuthenticateResult =
  * Leaves to its callers: answering in each surface's own form,
  * reading no body before the result is an `Authenticated`, or a
  * `TenantNotNamed` where that type allows it, dropping the roles the
- * schema doesn't declare, and checking that the caller has the scope
- * and role an operation needs.
+ * schema doesn't declare, checking that the caller has the scope and
+ * role an operation needs, and showing the ID of a tenant that has no
+ * name.
  *
  * @spec(partly: "framework-runtime:requirements.auth.valid-token")
  * @spec(partly: "framework-runtime:requirements.auth.caller-from-token")
@@ -545,7 +563,8 @@ export interface CheckFailed {
  *
  * A caller or a refusal comes back as it is and isn't logged: an
  * `Authenticated`, a `TenantNotNamed` or a `Refused` with every field
- * its type has, and with a list wherever the type has one. A check
+ * its type requires, and with a list wherever the type has one.
+ * `tenantNames` is optional and isn't looked at. A check
  * that throws, or gives something that is neither, is logged with
  * `context` among the details: at `error`, except
  * `IssuerKeysUnavailableError`, which anyone can cause with a forged
