@@ -2,7 +2,7 @@
 # Nothing here has been approved by the owner.
 arguments-and-options.membership-action.cjs:
   origin: own
-  added: "one self-contained CommonJS file with three handlers, as the membership stub has it"
+  added: "one self-contained CommonJS file with three handlers, as the membership stub has it; it signs with the runtime's own crypto.subtle"
 arguments-and-options.onExecutePostLogin(event, api):
   origin: specialist
   specialist: security
@@ -22,7 +22,7 @@ environment.CLAIM_NAMESPACE:
   added: "only checked to be set, as in the stub"
 environment.SERVICES:
   origin: own
-  added: "one JSON secret for every service; a fault counts for its own service alone, except that listing the membership audience refuses everyone; 4096 characters hold 13 full services"
+  added: "one JSON secret for every service; a fault counts for its own service alone; 4096 characters hold 13 full services"
 environment.SERVICES audience:
   origin: specialist
   specialist: security
@@ -59,27 +59,6 @@ environment.TOKEN_ISSUER:
   checked: ["Auth0's page on verified email, Discord's user object, the membership schema"]
   date: 2026-12-25
 environment.MEMBERSHIP_SERVICE_URL:
-  origin: specialist
-  specialist: security
-  decision: "Accepted as written."
-  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
-  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
-  date: 2026-12-25
-environment.MEMBERSHIP_AUDIENCE:
-  origin: specialist
-  specialist: security
-  decision: "Accepted as written."
-  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
-  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
-  date: 2026-12-25
-environment.MEMBERSHIP_CLIENT_ID:
-  origin: specialist
-  specialist: security
-  decision: "Accepted as written."
-  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
-  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
-  date: 2026-12-25
-environment.MEMBERSHIP_CLIENT_SECRET:
   origin: specialist
   specialist: security
   decision: "Accepted as written."
@@ -135,16 +114,6 @@ reads.membership-service answers:
   why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
   checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
   date: 2026-12-25
-reads.api.cache:
-  origin: specialist
-  specialist: security
-  decision: "Accepted as written."
-  why: "Https only, no redirects, a narrow credential given to one trigger, strict checks that fail closed, and one code per login."
-  checked: ["The membership schema for the calls, Auth0's cache pages, security condition 28"]
-  date: 2026-12-25
-reads.Auth0 oauth/token:
-  origin: own
-  added: "a refused token is replaced only when it is 10 minutes old, and 10 seconds for all calls in a run"
 writes.<ns>tenants:
   origin: specialist
   specialist: security
@@ -365,3 +334,20 @@ finding:unknown-field-in-refusal:
     - environment.SERVICES
   date: 2026-12-25
   of: D9GUKrtK75mWMTIX
+environment.MEMBERSHIP_AUDIENCE:
+  origin: specialist
+  specialist: security
+  decision: "Accepted as written, now also the aud of the tokens the Action signs."
+  why: "Listing it as a service costs only the membership service's own admin sign-in, and fails closed."
+  checked: ["The fault rules, the exit codes and the stub contract"]
+  date: 2026-12-25
+environment.MEMBERSHIP_SIGNING_KEY:
+  origin: own
+  added: "the Action signs its own tokens with a P-256 private key, so sign-ins never depend on Auth0's 1,000 machine tokens a month on the free plan (https://auth0.com/pricing). It needs a new kind of trusted issuer in jwt-tenant-auth, passed on by service-surfaces-host, and service-deployment-setup to make and place the key. Without those, the choices are caching Auth0's token, which Auth0 may drop at any time, or a daily job that puts a fresh token in the Action's secrets, which stops every sign-in when it fails. The security specialist settled how the key is loaded, kept, replaced and withdrawn"
+reads.membership-service authorization:
+  origin: specialist
+  specialist: security
+  decision: "One ES256 token for each call, valid for 60 seconds, with a fixed issuer, no caller claims, no unique ID and no second try. The contract says a captured token works until it expires, and what a clock difference does."
+  why: "A stolen token works for a minute instead of up to a day. A unique ID helps only if every copy of the membership service remembers them all, and whoever can read the header in transit can change the call too."
+  checked: ["RFC 7523 section 3, the token rules of jwt-tenant-auth, and the membership schema"]
+  date: 2026-12-25

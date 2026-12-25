@@ -14,7 +14,7 @@
         },
         "uncertainty": {
           "value": "low",
-          "why": "Follows the form the membership stub already has"
+          "why": "Single file as the stub has it; signing with the runtime's own crypto is to be tried on the real tenant"
         },
         "impact": {
           "value": "low",
@@ -167,7 +167,7 @@
         },
         "uncertainty": {
           "value": "low",
-          "why": "One secret for all services is reasoned, with its size limit stated; a secret per service was not weighed"
+          "why": "One secret for all services is reasoned, with its size limit and fault spread stated; a secret per service was not weighed"
         },
         "impact": {
           "value": "medium",
@@ -322,7 +322,7 @@
         },
         "uncertainty": {
           "value": "low",
-          "why": "One value for issuer and token endpoint, with the custom domain case stated"
+          "why": "One value for the issuer and the sign-out address, with the custom domain case stated"
         },
         "impact": {
           "value": "medium",
@@ -374,7 +374,7 @@
         },
         "uncertainty": {
           "value": "low",
-          "why": "Reason for a separate setting is given"
+          "why": "Reason for listing it as a service being a fault is given, and it fails closed"
         },
         "impact": {
           "value": "low",
@@ -390,57 +390,30 @@
       "route": "reviewer",
       "step": 1
     },
-    "environment.MEMBERSHIP_CLIENT_ID": {
+    "environment.MEMBERSHIP_SIGNING_KEY": {
       "factors": {
         "decided": {
-          "value": "yes",
-          "origin": "specialist",
-          "date": "2026-12-25",
-          "why": "Accepted as written."
+          "value": "partly",
+          "origin": "own",
+          "why": "Security settled how the key is handled; signing our own tokens instead of using an Auth0 credential is undecided"
         },
         "uncertainty": {
-          "value": "low",
-          "why": "A credential of its own is the narrow choice"
-        },
-        "impact": {
           "value": "medium",
-          "why": "Sharing it with another use would widen who can call the membership service"
-        },
-        "leverage": {
-          "value": "low",
-          "why": "Security mechanism, which the security specialist decides alone"
-        }
-      },
-      "specialist": null,
-      "level": "skip",
-      "route": "reviewer",
-      "step": 1
-    },
-    "environment.MEMBERSHIP_CLIENT_SECRET": {
-      "factors": {
-        "decided": {
-          "value": "yes",
-          "origin": "specialist",
-          "date": "2026-12-25",
-          "why": "Accepted as written."
-        },
-        "uncertainty": {
-          "value": "low",
-          "why": "Only the trigger that calls out is given the secret"
+          "why": "Rests on a monthly token limit; reusing a cached Auth0 token is an alternative the record does not weigh"
         },
         "impact": {
           "value": "high",
-          "why": "Leaking it lets someone act as the Action"
+          "why": "Changes what two other approved contracts must do, and adds a key the owner has to make, replace and withdraw"
         },
         "leverage": {
-          "value": "low",
-          "why": "Security mechanism, which the security specialist decides alone"
+          "value": "high",
+          "why": "General architecture and a cost trade-off: who issues the credential, and the work it puts on other components and the owner"
         }
       },
       "specialist": null,
-      "level": "skip",
+      "level": "review",
       "route": "reviewer",
-      "step": 1
+      "step": 3
     },
     "environment.SIGN_IN_FORM_ID": {
       "factors": {
@@ -649,56 +622,30 @@
       "route": "reviewer",
       "step": 1
     },
-    "reads.api.cache": {
+    "reads.membership-service authorization": {
       "factors": {
         "decided": {
-          "value": "yes",
-          "origin": "specialist",
-          "date": "2026-12-25",
-          "why": "Accepted as written."
+          "value": "partly",
+          "origin": "own",
+          "why": "Security accepted the token lifetime; the token shape is the agent's, and self-signing is asked at the signing key item"
         },
         "uncertainty": {
           "value": "low",
-          "why": "Cache limits are stated and a failing cache is safe"
+          "why": "Short-lived token per call follows from self-signing, with clock skew and refusal behaviour stated"
         },
         "impact": {
-          "value": "low",
-          "why": "Only affects how often a token is asked for"
+          "value": "medium",
+          "why": "The membership service must accept exactly this shape, so a later change touches both sides"
         },
         "leverage": {
-          "value": "low",
-          "why": "Security mechanism, which the security specialist decides alone"
+          "value": "medium",
+          "why": "Wire mechanics under general architecture; the design choice itself is rated at the signing key item"
         }
       },
       "specialist": null,
       "level": "skip",
       "route": "reviewer",
-      "step": 1
-    },
-    "reads.Auth0 oauth/token": {
-      "factors": {
-        "decided": {
-          "value": "partly",
-          "origin": "own",
-          "why": "Agent chose the retry and time limits"
-        },
-        "uncertainty": {
-          "value": "medium",
-          "why": "The 10-minute retry figure has no source, and Auth0's machine token quota on a free plan is not weighed"
-        },
-        "impact": {
-          "value": "medium",
-          "why": "Using up a token quota would stop sign-ins and scripts for a while"
-        },
-        "leverage": {
-          "value": "medium",
-          "why": "General architecture, with tunable numbers"
-        }
-      },
-      "specialist": null,
-      "level": "maybe",
-      "route": "reviewer",
-      "step": 3
+      "step": 4
     },
     "reads.event.user.email": {
       "factors": {
