@@ -1,0 +1,209 @@
+format: https://github.com/clarabstract/spec-component/blob/v0.5/references/entity-spec-format.md
+entity: invite
+description: >
+  One way in for one person: a code they type, or a Google address
+  they sign in with. It says which services it opens, and may name
+  one tenancy group to put them in there. Only the owner makes one.
+  An invite is ended, never deleted.
+synonyms: [invite code, awaited address]
+identity:
+  same-when: >
+    Two waiting invites by address are the same when the address is
+    the same, as {entities.person-address.identity} says:
+    "Ann@Example.org" and "ann@example.org". An invite that no longer
+    waits doesn't count.
+
+    Two waiting invites by code are the same when
+    {properties.intended-for} and the services they open are the
+    same, whatever the roles and the tenancy group: a new one takes
+    the place of the last, which is withdrawn. So two people who go
+    by the same name need a different {properties.intended-for} each.
+  referred-to-as: >
+    By who it is for: "the code for Rook from work".
+label: "{properties.intended-for}"
+properties:
+  intended-for:
+    meaning: >
+      for an invite by address, the address, in the form addresses
+      are compared in; for a code, a label the owner writes to
+      remember who gets it, which says nothing about who gets in
+    type: short-text
+    required: true
+    changeable: false
+    limits:
+      format: >
+        for a code, as {entities.person.properties.name}; for
+        an address, as
+        {entities.address-verification.properties.address}
+    sensitivity: personal
+    sensitivity-category: name or contact
+    untrusted: true
+  way-in:
+    type: one-of
+    values: [address, code]
+    required: true
+    set-by: system
+    changeable: false
+  tenancy-group:
+    meaning: >
+      somebody's tenancy group that the person it lets in is put in
+      as well, for the services it opens; there they can read
+      everything it already holds, and work in it by default; empty
+      when they get only their own
+    type: entities.tenancy-group
+    changeable: false
+  made-at:
+    type: date-time
+    required: true
+    set-by: system
+    changeable: false
+  lapses-at:
+    meaning: >
+      when it stops working: 30 days after it was made, or 7 for a
+      code that names a tenancy group
+    type: date-time
+    required: true
+    set-by: system
+    changeable: false
+  used-by:
+    meaning: >
+      the person it let in, one it made or one who was here already;
+      empty until it is used
+    type: entities.person
+    set-by: system
+  used-at:
+    meaning: empty until it is used
+    type: date-time
+    set-by: system
+  status:
+    type: lifecycles.status
+lifecycles:
+  status:
+    starts: states.waiting
+    states:
+      waiting: nobody has used it, and it still works
+      used: it let someone in, and works for nobody else
+      withdrawn: >
+        ended before anyone used it, by the owner, because its
+        address became somebody's, or because the person whose
+        tenancy group it names was removed
+      lapsed: its time ran out before anyone used it
+    transitions:
+      accept-address:
+        from: states.waiting
+        to: states.used
+        serves:
+          - framework-runtime:requirements.memberships.invited-people-only
+      use-code:
+        from: states.waiting
+        to: states.used
+        serves:
+          - framework-runtime:requirements.memberships.invited-people-only
+      withdraw:
+        from: states.waiting
+        to: states.withdrawn
+        serves:
+          - framework-runtime:requirements.memberships.invited-people-only
+          - framework-runtime:requirements.memberships.owner-manages
+      lapse:
+        from: states.waiting
+        to: states.lapsed
+        after: >
+          30 days after it was made, or 7 for a code that names a
+          tenancy group
+        serves:
+          - framework-runtime:requirements.memberships.invited-people-only
+    final: [states.used, states.withdrawn, states.lapsed]
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+rules:
+  address-ends-waiting:
+    rule: >
+      When an address becomes some person's, the invite that waits
+      for it ends at the same moment. It is used for that person when
+      the sign-in that brought the address could itself use it, as
+      {rules.google-only} says, unless they were removed when that
+      sign-in began or it was an {entities.account-code} that let the
+      sign-in in. Otherwise it is withdrawn.
+    scope: entities
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+  google-only:
+    rule: >
+      An invite by address is used only by a sign-in whose
+      {entities.sign-in-method.properties.provider} is
+      "google-oauth2", and only when Google vouches for the address
+      at that sign-in. A message of ours that verified it isn't
+      enough.
+    scope: entities
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+  readmits-nobody:
+    rule: >
+      An invite by address is never used for a person who was
+      removed. Only the owner lets them back in, or an invite by code
+      that they are given.
+    scope: entities
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+      - framework-runtime:requirements.memberships.owner-manages
+  not-for-last-holder:
+    rule: >
+      One for an address that the owner let go of is never used for
+      any person it was ever let go from, also when they are let in
+      again. While it waits, the address goes back to none of them,
+      by an {entities.account-code} either.
+    scope: entities
+    serves:
+      - framework-runtime:requirements.memberships.owner-manages
+  gives-only-new-services:
+    rule: >
+      One changes nothing at a service the person may already use:
+      not their role, their other roles, their tenancy groups or
+      which one they work in. At each other service it opens, they
+      get at one moment what it says: the role, the other roles and,
+      when it names a tenancy group that isn't their own, a
+      {entities.membership} in it, as their
+      {entities.service-access.properties.default-tenancy-group}
+      there. One that was withdrawn or lapsed gives nothing.
+    scope: entities
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+      - framework-runtime:requirements.memberships.current-groups-in-token
+  code-kept-as-hash:
+    rule: >
+      A code is given out once, by the operation that makes it. What
+      is kept can tell whether a typed code is right, and can't be
+      turned back into the code. No history holds
+      either, and nor does the record of who ran what: not the code
+      an operation answers with, and not one that was typed.
+    serves:
+      - framework-runtime:requirements.memberships.owner-manages
+  code-hard-to-guess:
+    rule: >
+      A code is made of at least 60 random bits, so wrong ones aren't
+      counted and nobody is locked out for typing them.
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+  kept:
+    rule: >
+      Nothing about an invite changes but its {properties.status},
+      {properties.used-by} and {properties.used-at}, together and
+      only while it waits, and it is never deleted. So what it
+      opened, and whom it let in, can always be read.
+    serves:
+      - framework-runtime:requirements.memberships.invited-by
+definitions:
+  services-opened:
+    kind: measure
+    definition: >
+      Every {entities.invited-service} of the invite.
+    serves:
+      - framework-runtime:requirements.memberships.invited-people-only
+history:
+  changes: true
+  retention: >
+    for as long as the membership service runs, so that who let whom
+    in can always be followed
+  erasure: anonymize
+  erasure-properties: [properties.intended-for]

@@ -1,0 +1,19 @@
+format: https://github.com/clarabstract/spec-component/blob/v0.5/references/entity-spec-format.md
+value-type: sign-in
+description: >
+  Who one sign-in to one service is, as a token for that service
+  should say it. In the schema it also has `role`, admin or member in
+  that service; `otherRoles`, the names of the other roles the owner
+  gave the person there; and `tenancyGroups`, those the person is in
+  for that service, their own first and 16 at most, each a
+  {value-types.sign-in-tenancy-group}. It is a type of its own package
+  because the entity format has no value type that holds a list.
+properties:
+  user-id:
+    meaning: the user ID of the person, the same in every service
+    type: short-text
+    required: true
+  default-tenant-id:
+    meaning: the tenant ID of one of the tenancy groups listed
+    type: short-text
+    required: true

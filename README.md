@@ -2,9 +2,11 @@
 
 ![AI-DECLARATION: auto](https://img.shields.io/badge/䷼%20AI--DECLARATION-auto-ede9fe?labelColor=ede9fe)
 
-> **Status: vibecoded, not reviewed, contract not approved.** Written by
-> Claude, an AI coding agent; no human has read the contract or the code. It
-> has never run inside a real Auth0 tenant. Details in [AI-DECLARATION.md](AI-DECLARATION.md).
+> **Status: contract approved, code out of date and not reviewed.** The owner
+> approved the contract on 2026-12-27. The code, the tests and the rest of this
+> page follow an older draft of it. Claude, an AI coding agent, wrote them all,
+> and no human has reviewed the code. It has never run inside a real Auth0
+> tenant. Details in [AI-DECLARATION.md](AI-DECLARATION.md).
 
 Auth0 Action code, installed once per Auth0 tenant for all of our services.
 Each time Auth0 issues a token for a service listed in its settings, at a

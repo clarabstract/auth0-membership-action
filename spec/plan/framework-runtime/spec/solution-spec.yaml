@@ -7,32 +7,55 @@ components:
     action: build
     purpose: >
       Puts a person's tenancy groups, as the membership service gives
-      them, into the tokens of every service that uses it
+      them, into the tokens of every service, and gets the owner into
+      the membership service itself
     owns:
       - asking the membership service at each sign-in and renewal
       - asking someone without access to the service for an invite
         code, and passing it on
+      - telling someone that their provider doesn't vouch for their
+        address, letting them choose how to verify it, and passing on
+        that a message of ours verified it
+      - telling someone that an account already has their address, and
+        which provider that account signs in with
+      - making a service known to the membership service, by the name,
+        audience and declared roles the setup gave it
       - refusing a sign-in that still has no access, and what the
         person is then told
       - refusing a sign-in when the membership service can't answer
-      - which of a service's roles an admin and a member get, through
-        the admin UI's app and through any other
-      - the fixed tenancy group and the role SCRIPT for each service's
-        script credential, without asking the membership service
-      - keeping one service's settings from giving anything for another
-      - keeping its own credential for the membership service out of
-        tokens, messages and logs
+      - which of a service's roles a person gets, through whichever
+        app they sign in, which is every role it declares for an
+        admin, and for a member CHAT and those the owner gave them
+        that it declares
+      - refusing a sign-in through the admin pages' app that would
+        return anywhere but that service's own admin page
+      - refusing a person's sign-in that asks for that service's admin
+        scope unless it returns to its own admin page or to the
+        address scripts return to
+      - the owner's way into the membership service, which asks nobody
+        and uses no network
+      - refusing every other sign-in for the membership service
+      - signing a short-lived token for each of its own calls to the
+        membership service, and keeping the key out of tokens,
+        messages and logs
+      - keeping each service's settings from giving anything for
+        another's
     does-not:
       - store memberships
       - choose the claims' names or shapes
       - add scopes to a token or remove them
-      - touch another service's tokens, or the membership service's own
+      - touch the tokens of a service it has no settings for
+      - ask the membership service about a sign-in to the membership
+        service itself
+      - keep anything between sign-ins
     requirements:
+      - requirements.memberships.owner-reaches-membership-service
       - requirements.memberships.invited-people-only
       - requirements.memberships.several-ways-to-sign-in
       - requirements.memberships.one-sign-in
       - requirements.memberships.current-groups-in-token
       - requirements.memberships.named-groups
+      - requirements.deploy.only-intended-callers
     why-separate: >
       A different trust boundary: it runs inside the token issuer
 
@@ -41,27 +64,41 @@ connections:
     from: components.service-deployment-setup
     to: components.auth0-membership-action
     uses:
-      - the Action's code
-      - the secrets it reads
+      - the Action's code and the screens it shows
+      - the key it signs its calls with, and how the membership
+        service checks them
+      - the declared roles, the admin pages' app and the address to
+        return to, the admin scope and the scripts' address that it
+        is told for each service
       - its installation rules
     contract-owner: components.auth0-membership-action
   action-asks-memberships:
     from: components.auth0-membership-action
     to: components.membership-service
     uses:
-      - who a sign-in is and whether it is an admin of one service, and
-        which tenancy groups it is in there, with names
+      - who a sign-in is and whether it is an admin of one service,
+        and which tenancy groups it is in there, with names, and which
+        is its default
+      - which other roles the owner gave someone in that service
       - use an invite code, or a code for an existing account, for a
         sign-in
+      - say that a message of ours verified a sign-in's address
+      - whether an account already has an address, and which provider
+        it signs in with
+      - make a service known by its name, audience and declared roles
     contract-owner: components.membership-service
   action-adds-claims:
     from: components.auth0-membership-action
     to: components.auth0
     uses:
       - add claims to a token being issued
+      - learn which app a sign-in came through, which scopes it asks
+        for, where it returns to and how the answer is sent back
       - refuse a sign-in with a message
       - show a form during a sign-in and read what was typed
-      - get and cache a client-credential token
+      - learn whether the provider vouches for an address
+      - have a message sent to an address and check the answer to it
+      - keep a secret for its code
     contract-owner: components.auth0
   action-follows-claims-mapping:
     from: components.auth0-membership-action
@@ -69,4 +106,13 @@ connections:
     uses:
       - the names and shapes of the claims the Auth0 mapping reads,
         tenancy group names included
+      - which tokens of an issuer with a fixed caller are valid, for
+        the ones it signs itself
     contract-owner: components.jwt-tenant-auth
+  membership-service-trusts-action:
+    from: components.membership-service
+    to: components.auth0-membership-action
+    uses:
+      - tokens the Action signs for its own calls, which all count as
+        one fixed caller
+    contract-owner: components.auth0-membership-action
