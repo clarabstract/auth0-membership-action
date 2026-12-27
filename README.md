@@ -101,14 +101,18 @@ refusals give the sign-out address, `<tokenIssuer>v2/logout`.
 
 The contract lists trials that have to pass before anything relies on them.
 Auth0 also doesn't document some things the form is built on, so look at these
-with them, with `sendsMessages` true on a throwaway sign-in:
+with them, with `sendsMessages` true on a throwaway sign-in.
 
-- The first message goes out at once at start `password`, and when sending
-  fails, the message screen says so.
-- A wrong, too old or used-up message code shows its error on the message
-  screen, and the person stays there.
-- `event.prompt.vars.verified_address` reaches the Action after a good code, and
-  `event.prompt.fields.code` from the code screen.
+One trial on 2026-12-27, on the free plan with a Gmail SMTP provider, showed
+that Auth0 accepts the form, that the first message goes out at once at start
+`password`, that a wrong code doesn't get through, and that
+`event.prompt.vars.verified_address` reaches the Action after a good one. Its
+two flows were joined into one for that trial. Still to look at:
+
+- When sending fails, the message screen says so.
+- A too old or used-up message code shows its error on the message screen, and
+  the person stays there.
+- `event.prompt.fields.code` reaches the Action from the code screen.
 - An address or service name with `<` or `&` in it shows as text on the screens
   and in the email.
 - The resend button waits a minute, also before its first use, and stops after
