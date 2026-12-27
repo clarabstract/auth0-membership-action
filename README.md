@@ -70,7 +70,9 @@ short:
    ```
 
    An example of `settings`, and what each field means, is under
-   [Environment](spec/cli.md#environment).
+   [Environment](spec/cli.md#environment). `membershipService.logoAddress`
+   may be left out. It is the `https://` address of a PNG or JPEG that anyone
+   can load, shown 64 pixels wide at the top of the form's message.
 4. **The Action.** One Action on Login / Post Login (v3), Node 22, with the
    filled-in file and the one secret `MEMBERSHIP_SIGNING_KEY`, the private key
    as a JSON Web Key. Deploy it and bind it into the Login flow.
@@ -86,6 +88,7 @@ Each further service is one more entry in `services`.
 | A fault in one service's entry, or an audience listed twice | That service's sign-ins are refused. The others work |
 | A fault in a field about asking the membership service, or in the key | Every listed service's sign-ins are refused. The owner still gets in to the membership service |
 | A fault in a field about the owner's way in | The owner is refused there. The services still work, unless it is `tokenIssuer`, which both use |
+| `logoAddress` isn't in its form | The message has no picture, and nobody is stopped. The log says so when the form is shown with `sendsMessages` true |
 | A service isn't listed, or its audience is misspelt | Its tokens are left unchanged, so it refuses them. Nothing is logged |
 
 The person is told only that signing in isn't set up right. The Action's log at
@@ -118,6 +121,10 @@ two flows were joined into one for that trial. Still to look at:
 - The resend button waits a minute, also before its first use, and stops after
   3 messages.
 - The sign-out link opens in the same tab.
+- With a `logoAddress` the message shows the picture, and without one it has no
+  empty or broken picture. Auth0 doesn't say whether a form's message takes
+  `{% if %}`. A request sent again with an added `logo_address` gets no other
+  picture in.
 - Whether the code in a message can be read in Auth0's own flow records. The
   form doesn't mask it there, because Auth0 doesn't say whether a masked code
   would still reach the email.

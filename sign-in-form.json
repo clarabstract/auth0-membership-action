@@ -627,10 +627,11 @@
                                   "params": {
                                     "to": "{{vars.address}}",
                                     "subject": "Confirm your email address for {{custom_vars.service_name}}",
-                                    "body": "<p>Hello,</p>\n<p>Someone is signing in to {{custom_vars.service_name | escape}} with this email address. If that's you, this code confirms the address:</p>\n<p><strong>{{custom_vars.code}}</strong></p>\n<p>It works for 5 minutes. Type it only on the page that asked for it, and don't give it to anyone.</p>\n<p>If this wasn't you, ignore this message.</p>",
+                                    "body": "{% if custom_vars.logo_address contains 'https' %}<p><img src=\"{{custom_vars.logo_address | escape}}\" width=\"64\" alt=\"\"></p>\n{% endif %}<p>Hello,</p>\n<p>Someone is signing in to {{custom_vars.service_name | escape}} with this email address. If that's you, this code confirms the address:</p>\n<p><strong>{{custom_vars.code}}</strong></p>\n<p>It works for 5 minutes. Type it only on the page that asked for it, and don't give it to anyone.</p>\n<p>If this wasn't you, ignore this message.</p>",
                                     "custom_vars": {
                                       "code": "{{actions.generate_code_first.code}}",
-                                      "service_name": "{{vars.service_name}}"
+                                      "service_name": "{{vars.service_name}}",
+                                      "logo_address": "{{vars.logo_address}}"
                                     }
                                   }
                                 },
@@ -816,10 +817,11 @@
                                   "params": {
                                     "to": "{{vars.address}}",
                                     "subject": "Confirm your email address for {{custom_vars.service_name}}",
-                                    "body": "<p>Hello,</p>\n<p>Someone is signing in to {{custom_vars.service_name | escape}} with this email address. If that's you, this code confirms the address:</p>\n<p><strong>{{custom_vars.code}}</strong></p>\n<p>It works for 5 minutes. Type it only on the page that asked for it, and don't give it to anyone.</p>\n<p>If this wasn't you, ignore this message.</p>",
+                                    "body": "{% if custom_vars.logo_address contains 'https' %}<p><img src=\"{{custom_vars.logo_address | escape}}\" width=\"64\" alt=\"\"></p>\n{% endif %}<p>Hello,</p>\n<p>Someone is signing in to {{custom_vars.service_name | escape}} with this email address. If that's you, this code confirms the address:</p>\n<p><strong>{{custom_vars.code}}</strong></p>\n<p>It works for 5 minutes. Type it only on the page that asked for it, and don't give it to anyone.</p>\n<p>If this wasn't you, ignore this message.</p>",
                                     "custom_vars": {
                                       "code": "{{actions.generate_code_later.code}}",
-                                      "service_name": "{{vars.service_name}}"
+                                      "service_name": "{{vars.service_name}}",
+                                      "logo_address": "{{vars.logo_address}}"
                                     }
                                   }
                                 },
