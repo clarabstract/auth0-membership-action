@@ -12,7 +12,7 @@ verdicts:
     verdict-of: OJeD24kCxnTjSi3f
   - note: writes.api.prompt.render
     verdict: accept
-    verdict-of: PLVo15dvbhGBmWrt
+    verdict-of: Wmh43ZhOMuTVCzqg
   - note: writes.contracts.membership-service.schema.Mutation.makeServiceKnown
     verdict: accept
     verdict-of: Mn4hoFQUmp_60iX1
