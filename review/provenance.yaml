@@ -225,7 +225,7 @@ exit-codes.form shown:
   title: "Ask again at every sign-in until an address is verified"
   added: "someone who already gets in, with an address nobody verified, is offered to verify it at every sign-in in a browser until they do. The requirement says 'that is asked once'; this reads it as once verified, never asked again, so someone who skips is asked again. With no email provider only the invite code screen is ever shown"
   gets: "Someone already in, whose address isn't verified, gets reminded, so the address can become theirs in the membership service."
-  costs: "Whoever skips presses skip on an extra screen at each sign-in, at every service. If you meant 'asked once' to cover skipping, this breaks it. It should be rare (a guess), and nobody sees it before there is an email provider."
+  costs: "Whoever skips presses skip on an extra screen at each sign-in, at every service. If you meant 'asked once' to cover skipping, this breaks it. It should be rare (a guess), and needs an email provider first."
   alternative:
     text: "Offer it once for each account and address."
     gets: "One extra screen, once, and then never again."
@@ -321,7 +321,7 @@ environment.SETTINGS:
   alternative:
     text: "An Auth0 secret for each service."
     gets: "They are hidden, even from someone with access to the account, and one service's settings can't be overwritten by a change to another's."
-    costs: "Auth0 never shows a secret's value, so the setup can't check what is there. The security conditions approved with the plan ask for that check."
+    costs: "Auth0 never shows a secret's value, so the setup can't check what is there."
 environment.membershipService claimNamespace:
   origin: specialist
   specialist: security
@@ -371,7 +371,7 @@ environment.membershipService sendsMessages:
   title: "Without an email provider, refuse new people with unconfirmed addresses"
   added: "one switch for everything that needs an email provider at Auth0; there is none today, so it starts off"
   gets: "The services can go online now, with Google and with Discord accounts whose address Discord has confirmed, and with no email account to set up or pay for."
-  costs: "Nobody new can use an email address and a password, or a Discord address Discord hasn't confirmed. It's unclear whether Auth0's free plan allows our message, since its price list leaves out 'Email Workflow', so passwords may need a paid plan."
+  costs: "Nobody new can use an email address and a password, or a Discord address Discord hasn't confirmed. It's unclear whether Auth0's free plan allows our message, since its price list leaves out 'Email Workflow', so passwords may cost money."
   alternative:
     text: "Wait with going online until an email provider is set up and tried."
     gets: "Everyone can sign in every way from the first day."
