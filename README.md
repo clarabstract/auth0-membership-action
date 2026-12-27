@@ -113,8 +113,8 @@ two flows were joined into one for that trial. Still to look at:
 - A too old or used-up message code shows its error on the message screen, and
   the person stays there.
 - `event.prompt.fields.code` reaches the Action from the code screen.
-- An address or service name with `<` or `&` in it shows as text on the screens
-  and in the email.
+- An address or service name with `<` or `&` in it shows as text on the screens.
+  In the email a service name does, in the subject and the body.
 - The resend button waits a minute, also before its first use, and stops after
   3 messages.
 - The sign-out link opens in the same tab.
