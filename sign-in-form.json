@@ -1,0 +1,1127 @@
+{
+  "form": {
+    "name": "Sign-in form",
+    "languages": {
+      "primary": "en"
+    },
+    "nodes": [
+      {
+        "id": "router_start",
+        "type": "ROUTER",
+        "coordinates": {
+          "x": 250,
+          "y": 0
+        },
+        "alias": "Which screen first?",
+        "config": {
+          "rules": [
+            {
+              "id": "starts_at_password",
+              "alias": "Starts at password",
+              "condition": {
+                "operands": [
+                  {
+                    "operands": [
+                      "{{vars.start}}",
+                      "password"
+                    ],
+                    "operator": "EQ"
+                  }
+                ],
+                "operator": "AND"
+              },
+              "next_node": "flow_send"
+            },
+            {
+              "id": "starts_at_verify",
+              "alias": "Starts at verify",
+              "condition": {
+                "operands": [
+                  {
+                    "operands": [
+                      "{{vars.start}}",
+                      "verify"
+                    ],
+                    "operator": "EQ"
+                  }
+                ],
+                "operator": "AND"
+              },
+              "next_node": "step_choice"
+            },
+            {
+              "id": "starts_at_offer",
+              "alias": "Starts at offer",
+              "condition": {
+                "operands": [
+                  {
+                    "operands": [
+                      "{{vars.start}}",
+                      "offer"
+                    ],
+                    "operator": "EQ"
+                  }
+                ],
+                "operator": "AND"
+              },
+              "next_node": "step_offer"
+            },
+            {
+              "id": "starts_at_code",
+              "alias": "Starts at code",
+              "condition": {
+                "operands": [
+                  {
+                    "operands": [
+                      "{{vars.start}}",
+                      "code"
+                    ],
+                    "operator": "EQ"
+                  }
+                ],
+                "operator": "AND"
+              },
+              "next_node": "step_code"
+            }
+          ],
+          "fallback": "step_choice"
+        }
+      },
+      {
+        "id": "step_choice",
+        "type": "STEP",
+        "coordinates": {
+          "x": 600,
+          "y": -400
+        },
+        "alias": "Choice",
+        "config": {
+          "components": [
+            {
+              "id": "choice_text",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<h2>Confirm your email address</h2><p>This address hasn't been confirmed by {{vars.provider_name}}:</p><p><strong>{{vars.address}}</strong></p><p>We can send a message with a code to it. Or you can confirm it with {{vars.provider_name}} yourself, then sign out with the link below and sign in again.</p>"
+              }
+            },
+            {
+              "id": "choice_send",
+              "category": "BLOCK",
+              "type": "NEXT_BUTTON",
+              "config": {
+                "text": "Send me a message"
+              }
+            },
+            {
+              "id": "choice_sign_out",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>Confirmed it already, or want to sign in another way? <a href=\"{{vars.sign_out_address}}\">Sign out</a> first. Then go back to the app and sign in again.</p>"
+              }
+            }
+          ],
+          "next_node": "flow_send"
+        }
+      },
+      {
+        "id": "flow_send",
+        "type": "FLOW",
+        "coordinates": {
+          "x": 1000,
+          "y": -200
+        },
+        "alias": "Send a message",
+        "config": {
+          "flow_id": "#FLOW-1#",
+          "next_node": "step_message"
+        }
+      },
+      {
+        "id": "step_message",
+        "type": "STEP",
+        "coordinates": {
+          "x": 1400,
+          "y": -200
+        },
+        "alias": "Message code",
+        "config": {
+          "components": [
+            {
+              "id": "message_intro",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<h2>Check your email</h2><p>{{vars.message_text}}</p><p><strong>{{vars.address}}</strong></p><p>A message may take a few minutes to arrive. Look in your spam folder too. Its code works for 5 minutes. If you have several messages, use the newest one.</p>"
+              }
+            },
+            {
+              "id": "message_code",
+              "category": "FIELD",
+              "type": "TEXT",
+              "label": "Code from the message",
+              "hint": "The 6 digits in the newest message.",
+              "required": true,
+              "sensitive": true,
+              "config": {
+                "multiline": false,
+                "min_length": 6,
+                "max_length": 6
+              }
+            },
+            {
+              "id": "message_next",
+              "category": "BLOCK",
+              "type": "NEXT_BUTTON",
+              "config": {
+                "text": "Continue"
+              }
+            },
+            {
+              "id": "message_resend",
+              "category": "BLOCK",
+              "type": "RESEND_BUTTON",
+              "config": {
+                "active_text": "Didn't get a message?",
+                "button_text": "Send a new one",
+                "waiting_text": "You can ask for a new one in {{remaining_seconds}} seconds",
+                "text_alignment": "LEFT",
+                "flow_id": "#FLOW-1#",
+                "max_attempts": 3,
+                "waiting_time": 60
+              }
+            },
+            {
+              "id": "message_limit",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>We can send 3 new messages, a minute apart. If you need more after that, go back to the app and sign in again.</p>"
+              }
+            },
+            {
+              "id": "message_sign_out",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>Wrong address, or want to sign in another way? <a href=\"{{vars.sign_out_address}}\">Sign out</a> first. Then go back to the app and sign in again.</p>"
+              }
+            }
+          ],
+          "next_node": "flow_check"
+        }
+      },
+      {
+        "id": "flow_check",
+        "type": "FLOW",
+        "coordinates": {
+          "x": 1800,
+          "y": -200
+        },
+        "alias": "Check the message code",
+        "config": {
+          "flow_id": "#FLOW-2#",
+          "next_node": "step_have_code"
+        }
+      },
+      {
+        "id": "step_have_code",
+        "type": "STEP",
+        "coordinates": {
+          "x": 2200,
+          "y": -200
+        },
+        "alias": "Code or no code",
+        "config": {
+          "components": [
+            {
+              "id": "have_code_text",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<h2>Your address is confirmed</h2><p><strong>You have a code.</strong> It can be an invite code, or a code made for your account here. Choose \"I have a code\" and type it on the next screen.</p><p><strong>You have an account here, but no code.</strong> Choose \"Go on without a code\". You go back to the app without being signed in. Sign in there again, and we tell you how your account signs in.</p><p><strong>You have neither.</strong> Ask the person who runs this service for an invite code. Then sign in again.</p>"
+              }
+            },
+            {
+              "id": "have_code_yes",
+              "category": "BLOCK",
+              "type": "NEXT_BUTTON",
+              "config": {
+                "text": "I have a code"
+              }
+            },
+            {
+              "id": "have_code_no",
+              "category": "BLOCK",
+              "type": "JUMP_BUTTON",
+              "config": {
+                "text": "Go on without a code",
+                "next_node": "$ending"
+              }
+            },
+            {
+              "id": "have_code_sign_out",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>Want to sign in another way? <a href=\"{{vars.sign_out_address}}\">Sign out</a> first. Then go back to the app and sign in again.</p>"
+              }
+            }
+          ],
+          "next_node": "step_code"
+        }
+      },
+      {
+        "id": "step_code",
+        "type": "STEP",
+        "coordinates": {
+          "x": 2600,
+          "y": 200
+        },
+        "alias": "Code",
+        "config": {
+          "components": [
+            {
+              "id": "code_text",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<h2>Enter your code</h2><p>{{vars.explanation}}</p><p>New here? Type your invite code. Already have an account here? Type a code made for that account.</p><p>You only need to do this once. Don't use a code from someone you don't know.</p>"
+              }
+            },
+            {
+              "id": "code",
+              "category": "FIELD",
+              "type": "TEXT",
+              "label": "Your code",
+              "hint": "No code? Ask the person who runs this service.",
+              "required": true,
+              "sensitive": true,
+              "config": {
+                "multiline": false,
+                "max_length": 200
+              }
+            },
+            {
+              "id": "code_next",
+              "category": "BLOCK",
+              "type": "NEXT_BUTTON",
+              "config": {
+                "text": "Continue"
+              }
+            },
+            {
+              "id": "code_sign_out",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>Want to sign in another way? <a href=\"{{vars.sign_out_address}}\">Sign out</a> first. Then go back to the app and sign in again.</p>"
+              }
+            }
+          ],
+          "next_node": "$ending"
+        }
+      },
+      {
+        "id": "step_offer",
+        "type": "STEP",
+        "coordinates": {
+          "x": 600,
+          "y": 700
+        },
+        "alias": "Offer",
+        "config": {
+          "components": [
+            {
+              "id": "offer_text",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<h2>Confirm your email address?</h2><p>This address isn't confirmed yet:</p><p><strong>{{vars.address}}</strong></p><p>We can send a message with a code to it. You can also skip this and go on. We'll ask again next time.</p>"
+              }
+            },
+            {
+              "id": "offer_send",
+              "category": "BLOCK",
+              "type": "NEXT_BUTTON",
+              "config": {
+                "text": "Send me a message"
+              }
+            },
+            {
+              "id": "offer_skip",
+              "category": "BLOCK",
+              "type": "JUMP_BUTTON",
+              "config": {
+                "text": "Skip for now",
+                "next_node": "$ending"
+              }
+            }
+          ],
+          "next_node": "flow_send_offer"
+        }
+      },
+      {
+        "id": "flow_send_offer",
+        "type": "FLOW",
+        "coordinates": {
+          "x": 1000,
+          "y": 700
+        },
+        "alias": "Send a message",
+        "config": {
+          "flow_id": "#FLOW-1#",
+          "next_node": "step_message_offer"
+        }
+      },
+      {
+        "id": "step_message_offer",
+        "type": "STEP",
+        "coordinates": {
+          "x": 1400,
+          "y": 700
+        },
+        "alias": "Message code, can be skipped",
+        "config": {
+          "components": [
+            {
+              "id": "offer_message_intro",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<h2>Check your email</h2><p>{{vars.message_text}}</p><p><strong>{{vars.address}}</strong></p><p>A message may take a few minutes to arrive. Look in your spam folder too. Its code works for 5 minutes. If you have several messages, use the newest one.</p>"
+              }
+            },
+            {
+              "id": "offer_message_code",
+              "category": "FIELD",
+              "type": "TEXT",
+              "label": "Code from the message",
+              "hint": "The 6 digits in the newest message.",
+              "required": true,
+              "sensitive": true,
+              "config": {
+                "multiline": false,
+                "min_length": 6,
+                "max_length": 6
+              }
+            },
+            {
+              "id": "offer_message_next",
+              "category": "BLOCK",
+              "type": "NEXT_BUTTON",
+              "config": {
+                "text": "Continue"
+              }
+            },
+            {
+              "id": "offer_message_skip",
+              "category": "BLOCK",
+              "type": "JUMP_BUTTON",
+              "config": {
+                "text": "Go on without a code",
+                "next_node": "$ending"
+              }
+            },
+            {
+              "id": "offer_message_resend",
+              "category": "BLOCK",
+              "type": "RESEND_BUTTON",
+              "config": {
+                "active_text": "Didn't get a message?",
+                "button_text": "Send a new one",
+                "waiting_text": "You can ask for a new one in {{remaining_seconds}} seconds",
+                "text_alignment": "LEFT",
+                "flow_id": "#FLOW-1#",
+                "max_attempts": 3,
+                "waiting_time": 60
+              }
+            },
+            {
+              "id": "offer_message_limit",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>We can send 3 new messages, a minute apart. If you need more after that, go back to the app and sign in again.</p>"
+              }
+            },
+            {
+              "id": "offer_message_sign_out",
+              "category": "BLOCK",
+              "type": "RICH_TEXT",
+              "config": {
+                "content": "<p>Wrong address, or want to sign in another way? <a href=\"{{vars.sign_out_address}}\">Sign out</a> first. Then go back to the app and sign in again.</p>"
+              }
+            }
+          ],
+          "next_node": "flow_check_offer"
+        }
+      },
+      {
+        "id": "flow_check_offer",
+        "type": "FLOW",
+        "coordinates": {
+          "x": 1800,
+          "y": 700
+        },
+        "alias": "Check the message code",
+        "config": {
+          "flow_id": "#FLOW-2#",
+          "next_node": "$ending"
+        }
+      }
+    ],
+    "start": {
+      "next_node": "router_start",
+      "coordinates": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "ending": {
+      "resume_flow": true,
+      "coordinates": {
+        "x": 3000,
+        "y": 200
+      }
+    }
+  },
+  "flows": {
+    "#FLOW-1#": {
+      "name": "Send a message with a code",
+      "actions": [
+        {
+          "id": "is_limit_reached",
+          "type": "FLOW",
+          "action": "BOOLEAN_CONDITION",
+          "allow_failure": false,
+          "mask_output": false,
+          "params": {
+            "if": {
+              "operands": [
+                {
+                  "operands": [
+                    "{{vars.messages_sent}}",
+                    "4"
+                  ],
+                  "operator": "EQ"
+                }
+              ],
+              "operator": "AND"
+            },
+            "then": [
+              {
+                "id": "say_no_messages_left",
+                "type": "FLOW",
+                "action": "ERROR_MESSAGE",
+                "allow_failure": false,
+                "mask_output": false,
+                "params": {
+                  "message": "That was the last message we can send for this sign-in. Go back to the app and sign in again to get new ones."
+                }
+              }
+            ],
+            "else": [
+              {
+                "id": "is_first_message",
+                "type": "FLOW",
+                "action": "BOOLEAN_CONDITION",
+                "allow_failure": false,
+                "mask_output": false,
+                "params": {
+                  "if": {
+                    "operands": [
+                      {
+                        "operands": [
+                          "{{vars.messages_sent}}"
+                        ],
+                        "operator": "HAS_NO_VALUE"
+                      }
+                    ],
+                    "operator": "AND"
+                  },
+                  "then": [
+                    {
+                      "id": "store_count_first",
+                      "type": "FLOW",
+                      "action": "STORE_VARS",
+                      "allow_failure": true,
+                      "mask_output": false,
+                      "params": {
+                        "vars": {
+                          "messages_sent": "1"
+                        }
+                      }
+                    },
+                    {
+                      "id": "is_first_counted",
+                      "type": "FLOW",
+                      "action": "BOOLEAN_CONDITION",
+                      "allow_failure": false,
+                      "mask_output": false,
+                      "params": {
+                        "if": {
+                          "operands": [
+                            {
+                              "operands": [
+                                "{{vars.messages_sent}}",
+                                "1"
+                              ],
+                              "operator": "EQ"
+                            }
+                          ],
+                          "operator": "AND"
+                        },
+                        "then": [
+                          {
+                            "id": "generate_code_first",
+                            "type": "OTP",
+                            "action": "GENERATE_CODE",
+                            "allow_failure": true,
+                            "mask_output": false,
+                            "params": {
+                              "reference": "{{vars.message_reference}}",
+                              "length": 6
+                            }
+                          },
+                          {
+                            "id": "is_code_missing_first",
+                            "type": "FLOW",
+                            "action": "BOOLEAN_CONDITION",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "if": {
+                                "operands": [
+                                  {
+                                    "operands": [
+                                      "{{actions.generate_code_first.code}}"
+                                    ],
+                                    "operator": "HAS_NO_VALUE"
+                                  }
+                                ],
+                                "operator": "AND"
+                              },
+                              "then": [
+                                {
+                                  "id": "store_not_sent_no_code",
+                                  "type": "FLOW",
+                                  "action": "STORE_VARS",
+                                  "allow_failure": true,
+                                  "mask_output": false,
+                                  "params": {
+                                    "vars": {
+                                      "message_text": "We couldn't send the first message. Wait a minute, then ask for a new one below. We send it to this address:"
+                                    }
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "id": "send_message_first",
+                                  "type": "AUTH0",
+                                  "action": "SEND_EMAIL",
+                                  "allow_failure": true,
+                                  "mask_output": false,
+                                  "params": {
+                                    "to": "{{vars.address}}",
+                                    "subject": "Confirm your email address for {{custom_vars.service_name}}",
+                                    "body": "<p>Hello,</p>\n<p>Someone is signing in to {{custom_vars.service_name | escape}} with this email address. If that's you, this code confirms the address:</p>\n<p><strong>{{custom_vars.code}}</strong></p>\n<p>It works for 5 minutes. Type it only on the page that asked for it, and don't give it to anyone.</p>\n<p>If this wasn't you, ignore this message.</p>",
+                                    "custom_vars": {
+                                      "code": "{{actions.generate_code_first.code}}",
+                                      "service_name": "{{vars.service_name}}"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "is_taken_first",
+                                  "type": "FLOW",
+                                  "action": "BOOLEAN_CONDITION",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "if": {
+                                      "operands": [
+                                        {
+                                          "operands": [
+                                            "{{actions.send_message_first.success}}",
+                                            true
+                                          ],
+                                          "operator": "EQ"
+                                        }
+                                      ],
+                                      "operator": "AND"
+                                    },
+                                    "then": [
+                                      {
+                                        "id": "store_sent_first",
+                                        "type": "FLOW",
+                                        "action": "STORE_VARS",
+                                        "allow_failure": true,
+                                        "mask_output": false,
+                                        "params": {
+                                          "vars": {
+                                            "message_text": "We sent a message with a 6-digit code to this address:"
+                                          }
+                                        }
+                                      }
+                                    ],
+                                    "else": [
+                                      {
+                                        "id": "store_not_sent_not_taken",
+                                        "type": "FLOW",
+                                        "action": "STORE_VARS",
+                                        "allow_failure": true,
+                                        "mask_output": false,
+                                        "params": {
+                                          "vars": {
+                                            "message_text": "We couldn't send the first message. Wait a minute, then ask for a new one below. We send it to this address:"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "id": "store_not_sent_not_counted",
+                            "type": "FLOW",
+                            "action": "STORE_VARS",
+                            "allow_failure": true,
+                            "mask_output": false,
+                            "params": {
+                              "vars": {
+                                "message_text": "We couldn't send the first message. Wait a minute, then ask for a new one below. We send it to this address:"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "id": "next_count",
+                      "type": "FLOW",
+                      "action": "MAP_VALUE",
+                      "allow_failure": false,
+                      "mask_output": false,
+                      "params": {
+                        "input": "{{vars.messages_sent}}",
+                        "cases": {
+                          "1": "2",
+                          "2": "3",
+                          "3": "4"
+                        },
+                        "fallback": "unexpected"
+                      }
+                    },
+                    {
+                      "id": "is_count_unexpected",
+                      "type": "FLOW",
+                      "action": "BOOLEAN_CONDITION",
+                      "allow_failure": false,
+                      "mask_output": false,
+                      "params": {
+                        "if": {
+                          "operands": [
+                            {
+                              "operands": [
+                                "{{actions.next_count.result}}",
+                                "unexpected"
+                              ],
+                              "operator": "EQ"
+                            }
+                          ],
+                          "operator": "AND"
+                        },
+                        "then": [
+                          {
+                            "id": "say_count_unexpected",
+                            "type": "FLOW",
+                            "action": "ERROR_MESSAGE",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "message": "We can't send another message for this sign-in. Go back to the app and sign in again to get new ones."
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "id": "store_count_later",
+                            "type": "FLOW",
+                            "action": "STORE_VARS",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "vars": {
+                                "messages_sent": "{{actions.next_count.result}}"
+                              }
+                            }
+                          },
+                          {
+                            "id": "generate_code_later",
+                            "type": "OTP",
+                            "action": "GENERATE_CODE",
+                            "allow_failure": true,
+                            "mask_output": false,
+                            "params": {
+                              "reference": "{{vars.message_reference}}",
+                              "length": 6
+                            }
+                          },
+                          {
+                            "id": "is_code_missing_later",
+                            "type": "FLOW",
+                            "action": "BOOLEAN_CONDITION",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "if": {
+                                "operands": [
+                                  {
+                                    "operands": [
+                                      "{{actions.generate_code_later.code}}"
+                                    ],
+                                    "operator": "HAS_NO_VALUE"
+                                  }
+                                ],
+                                "operator": "AND"
+                              },
+                              "then": [
+                                {
+                                  "id": "say_not_sent_no_code",
+                                  "type": "FLOW",
+                                  "action": "ERROR_MESSAGE",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "message": "We couldn't send the message. Wait a minute and ask for a new one, or go back to the app and sign in again later."
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "id": "send_message_later",
+                                  "type": "AUTH0",
+                                  "action": "SEND_EMAIL",
+                                  "allow_failure": true,
+                                  "mask_output": false,
+                                  "params": {
+                                    "to": "{{vars.address}}",
+                                    "subject": "Confirm your email address for {{custom_vars.service_name}}",
+                                    "body": "<p>Hello,</p>\n<p>Someone is signing in to {{custom_vars.service_name | escape}} with this email address. If that's you, this code confirms the address:</p>\n<p><strong>{{custom_vars.code}}</strong></p>\n<p>It works for 5 minutes. Type it only on the page that asked for it, and don't give it to anyone.</p>\n<p>If this wasn't you, ignore this message.</p>",
+                                    "custom_vars": {
+                                      "code": "{{actions.generate_code_later.code}}",
+                                      "service_name": "{{vars.service_name}}"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "is_taken_later",
+                                  "type": "FLOW",
+                                  "action": "BOOLEAN_CONDITION",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "if": {
+                                      "operands": [
+                                        {
+                                          "operands": [
+                                            "{{actions.send_message_later.success}}",
+                                            true
+                                          ],
+                                          "operator": "EQ"
+                                        }
+                                      ],
+                                      "operator": "AND"
+                                    },
+                                    "then": [
+                                      {
+                                        "id": "store_sent_later",
+                                        "type": "FLOW",
+                                        "action": "STORE_VARS",
+                                        "allow_failure": true,
+                                        "mask_output": false,
+                                        "params": {
+                                          "vars": {
+                                            "message_text": "We sent a message with a 6-digit code to this address:"
+                                          }
+                                        }
+                                      }
+                                    ],
+                                    "else": [
+                                      {
+                                        "id": "say_not_sent_not_taken",
+                                        "type": "FLOW",
+                                        "action": "ERROR_MESSAGE",
+                                        "allow_failure": false,
+                                        "mask_output": false,
+                                        "params": {
+                                          "message": "We couldn't send the message. Wait a minute and ask for a new one, or go back to the app and sign in again later."
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "#FLOW-2#": {
+      "name": "Check the code from the message",
+      "actions": [
+        {
+          "id": "check_code",
+          "type": "OTP",
+          "action": "VERIFY_CODE",
+          "allow_failure": true,
+          "mask_output": false,
+          "params": {
+            "reference": "{{vars.message_reference}}",
+            "code": "{{fields.message_code ?? fields.offer_message_code}}"
+          }
+        },
+        {
+          "id": "is_code_good",
+          "type": "FLOW",
+          "action": "BOOLEAN_CONDITION",
+          "allow_failure": false,
+          "mask_output": false,
+          "params": {
+            "if": {
+              "operands": [
+                {
+                  "operands": [
+                    "{{actions.check_code.valid}}",
+                    true
+                  ],
+                  "operator": "EQ"
+                }
+              ],
+              "operator": "AND"
+            },
+            "then": [
+              {
+                "id": "store_verified",
+                "type": "FLOW",
+                "action": "STORE_VARS",
+                "allow_failure": false,
+                "mask_output": false,
+                "params": {
+                  "vars": {
+                    "verified_address": "{{vars.address}}",
+                    "explanation": "Your email address is confirmed."
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "id": "was_last_message",
+                "type": "FLOW",
+                "action": "BOOLEAN_CONDITION",
+                "allow_failure": false,
+                "mask_output": false,
+                "params": {
+                  "if": {
+                    "operands": [
+                      {
+                        "operands": [
+                          "{{vars.messages_sent}}",
+                          "4"
+                        ],
+                        "operator": "EQ"
+                      }
+                    ],
+                    "operator": "AND"
+                  },
+                  "then": [
+                    {
+                      "id": "is_last_wrong",
+                      "type": "FLOW",
+                      "action": "BOOLEAN_CONDITION",
+                      "allow_failure": false,
+                      "mask_output": false,
+                      "params": {
+                        "if": {
+                          "operands": [
+                            {
+                              "operands": [
+                                "{{actions.check_code.result}}",
+                                "UNEQUAL"
+                              ],
+                              "operator": "EQ"
+                            }
+                          ],
+                          "operator": "AND"
+                        },
+                        "then": [
+                          {
+                            "id": "say_last_wrong",
+                            "type": "FLOW",
+                            "action": "ERROR_MESSAGE",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "message": "That code isn't right. Check the newest message and type its 6 digits again. It was the last message we can send for this sign-in. If its code doesn't work, go back to the app and sign in again to get a new one."
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "id": "is_last_old",
+                            "type": "FLOW",
+                            "action": "BOOLEAN_CONDITION",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "if": {
+                                "operands": [
+                                  {
+                                    "operands": [
+                                      "{{actions.check_code.result}}",
+                                      "EXPIRED"
+                                    ],
+                                    "operator": "EQ"
+                                  }
+                                ],
+                                "operator": "AND"
+                              },
+                              "then": [
+                                {
+                                  "id": "say_last_old",
+                                  "type": "FLOW",
+                                  "action": "ERROR_MESSAGE",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "message": "That code is too old, and we can't send more messages for this sign-in. Go back to the app and sign in again to get new ones."
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "id": "say_last_used_up",
+                                  "type": "FLOW",
+                                  "action": "ERROR_MESSAGE",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "message": "That code can't be used any more. It had too many wrong tries, or it's too old. We can't send more messages for this sign-in. Go back to the app and sign in again to get new ones."
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "id": "is_wrong",
+                      "type": "FLOW",
+                      "action": "BOOLEAN_CONDITION",
+                      "allow_failure": false,
+                      "mask_output": false,
+                      "params": {
+                        "if": {
+                          "operands": [
+                            {
+                              "operands": [
+                                "{{actions.check_code.result}}",
+                                "UNEQUAL"
+                              ],
+                              "operator": "EQ"
+                            }
+                          ],
+                          "operator": "AND"
+                        },
+                        "then": [
+                          {
+                            "id": "say_wrong",
+                            "type": "FLOW",
+                            "action": "ERROR_MESSAGE",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "message": "That code isn't right. Check the newest message and type its 6 digits again, or ask for a new message."
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "id": "is_old",
+                            "type": "FLOW",
+                            "action": "BOOLEAN_CONDITION",
+                            "allow_failure": false,
+                            "mask_output": false,
+                            "params": {
+                              "if": {
+                                "operands": [
+                                  {
+                                    "operands": [
+                                      "{{actions.check_code.result}}",
+                                      "EXPIRED"
+                                    ],
+                                    "operator": "EQ"
+                                  }
+                                ],
+                                "operator": "AND"
+                              },
+                              "then": [
+                                {
+                                  "id": "say_old",
+                                  "type": "FLOW",
+                                  "action": "ERROR_MESSAGE",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "message": "That code is too old. Ask for a new message and type the code from that one."
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "id": "say_used_up",
+                                  "type": "FLOW",
+                                  "action": "ERROR_MESSAGE",
+                                  "allow_failure": false,
+                                  "mask_output": false,
+                                  "params": {
+                                    "message": "That code can't be used any more. It had too many wrong tries, or it's too old. Ask for a new message, or go back to the app and sign in again."
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
