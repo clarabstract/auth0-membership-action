@@ -1,0 +1,27 @@
+# The reviewer's last verdict on each item, kept by commit-records.mjs from
+# review/answers.yaml, where they are taken out once they're applied.
+verdicts:
+  - note: "exit-codes.denied: code"
+    verdict: accept
+    verdict-of: yQEgrZf2l0oVS_ti
+  - note: arguments-and-options.sign-in-form.json
+    verdict: accept
+    verdict-of: eirktteaXCcW8SP3
+  - note: exit-codes.form shown
+    verdict: accept
+    verdict-of: OJeD24kCxnTjSi3f
+  - note: writes.api.prompt.render
+    verdict: accept
+    verdict-of: PLVo15dvbhGBmWrt
+  - note: writes.contracts.membership-service.schema.Mutation.makeServiceKnown
+    verdict: accept
+    verdict-of: Mn4hoFQUmp_60iX1
+  - note: exit-codes.claims set
+    verdict: accept
+    verdict-of: ISQR-NwDDcEl4YtQ
+  - note: environment.membershipService sendsMessages
+    verdict: accept
+    verdict-of: gmN_dcDRNamV82TV
+  - note: environment.SETTINGS
+    verdict: accept
+    verdict-of: Xx8uOWN0uHV56zii

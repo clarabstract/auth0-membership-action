@@ -10,3 +10,4 @@ findings/
 
 # Copies and databases the tests make.
 .data/
+!review/verdicts.yaml
