@@ -144,7 +144,7 @@ writes.<ns>default_tenant:
 arguments-and-options.sign-in-form.json:
   origin: own
   title: "One form with four starting screens does all the asking"
-  added: "one form with every screen: choose how to verify an address, type the code we mailed, type an invite code, or an offer to verify; 3 new messages at most, a minute apart; what each says when a message can't be sent"
+  added: "one form with every screen: choose how to verify an address, type the code we mailed, say whether there is a code to type (its own screen, which the owner accepted on 2026-12-27), type an invite code, or an offer to verify; 3 new messages at most, a minute apart; what each says when a message can't be sent"
   gets: "Everything fits in one of the five Actions and forms the free Auth0 plan allows, so four of the five are used while the wishlist's old stub is there, and two once it is gone."
   costs: "The screens look like Auth0's and need trying by hand on the real account after each change. After 3 more messages, a minute apart, someone has to sign in again. Someone new whose messages never arrive doesn't get in."
   alternative:

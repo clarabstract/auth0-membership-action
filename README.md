@@ -118,8 +118,8 @@ with them, with `sendsMessages` true on a throwaway sign-in:
   form doesn't mask it there, because Auth0 doesn't say whether a masked code
   would still reach the email.
 
-After a good message code there is one screen more than the contract lists. It
-asks whether the person has a code to type. Auth0 wants every field's ID to be
+After a good message code, a screen of its own asks whether the person has a
+code to type. Auth0 wants every field's ID to be
 unique and refuses a form that leads back to an earlier step, so one code field
 can't be required at one start and optional at another.
 

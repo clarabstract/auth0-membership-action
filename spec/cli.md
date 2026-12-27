@@ -58,9 +58,9 @@ the Action says which one it starts at:
 
     start      who sees it                    screens
     verify     a new sign-in whose provider   choice, message code,
-               doesn't vouch for its address  code
-    password   a new sign-in by email         message code, code
-               address and password
+               doesn't vouch for its address  have a code, code
+    password   a new sign-in by email         message code, have a
+               address and password           code, code
     code       a sign-in that needs a code    code
     offer      someone who gets in, with an   offer, message code
                address that isn't verified
@@ -83,24 +83,26 @@ the Action says which one it starts at:
   `password`, the screens after it can't be reached without a good
   code.
 - The code screen takes an invite code, or one that adds this way to
-  sign in to an account the person has. At start `code` the field is
-  required, and the Action's explanation stands above it. After a
-  message code it may be left empty, and the screen says that whoever
-  already has an account here can go on without one, and is told how
-  that account signs in once they sign in again.
+  sign in to an account the person has. The field is required, and at
+  start `code` the Action's explanation stands above it.
+- The have a code screen comes after a good message code at start
+  `verify` or `password`. The person goes to the code screen, or goes
+  on without a code. It says that whoever already has an account here
+  can go on without one, and is told how that account signs in once
+  they sign in again.
 - The offer screen says that the address isn't confirmed, and can
   always be skipped. Someone who skips it sees it again each time they
   sign in on a page that can show it, at every service, until the
   address is verified. Nothing on it says that the address will be the
   person's, or that somebody has it: the membership service doesn't
   tell.
-- The choice, message code and code screens have a link to sign out,
-  for someone who wants to sign in another way, has just verified the
-  address with the provider, or gave a wrong address. A refusal or a
-  form left open doesn't end the browser's Auth0 session, so without
-  it the next sign-in would silently use the same login again. The
-  link opens in the same tab, and the text beside it says to go back
-  to the app afterwards and sign in again.
+- The choice, message code, have a code and code screens have a link
+  to sign out, for someone who wants to sign in another way, has just
+  verified the address with the provider, or gave a wrong address. A
+  refusal or a form left open doesn't end the browser's Auth0 session,
+  so without it the next sign-in would silently use the same login
+  again. The link opens in the same tab, and the text beside it says
+  to go back to the app afterwards and sign in again.
 
 **Without an email provider.** Auth0 sends a form's message only
 through an email provider of the tenant's own. Until there is one,
@@ -234,7 +236,7 @@ The files that are installed, and the functions the Action exports.
 | Name | Required | Default | Meaning | Serves |
 | --- | --- | --- | --- | --- |
 | `membership-action.cjs` | yes | none | The whole of the installed code, at the package root, with the settings block that Usage shows. CommonJS JavaScript with no `require` or `import`, which signs with the runtime's own `crypto.subtle`. With the block filled in it has to stay under Auth0's limit of 100 kB for an Action's code. As the package has it, it holds no ID, address or secret value. Its only exports are the two handlers | @spec(framework-runtime:requirements.memberships.current-groups-in-token) @spec(framework-runtime:requirements.memberships.owner-reaches-membership-service) |
-| `sign-in-form.json` | yes | none | The form and its two flows, at the package root, as JSON: `{ form, flows }`. `flows` is an object with two keys, `#FLOW-1#`, which sends a message, and `#FLOW-2#`, which checks a code, each a body for the Management API's create-flow call. `form` is a body for its create-form call, once every string `#FLOW-1#` or `#FLOW-2#` in it is replaced by the ID Auth0 gave that flow. The form uses no stored credential and calls nothing outside Auth0. Its screens are those Usage gives. Both fields people type in are masked in Auth0's logs. The wording may change | @spec(framework-runtime:requirements.memberships.invited-people-only) @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
+| `sign-in-form.json` | yes | none | The form and its two flows, at the package root, as JSON: `{ form, flows }`. `flows` is an object with two keys, `#FLOW-1#`, which sends a message, and `#FLOW-2#`, which checks a code, each a body for the Management API's create-flow call. `form` is a body for its create-form call, once every string `#FLOW-1#` or `#FLOW-2#` in it is replaced by the ID Auth0 gave that flow. The form uses no stored credential and calls nothing outside Auth0. Its screens are those Usage gives. Every field people type in is masked in Auth0's logs. The wording may change | @spec(framework-runtime:requirements.memberships.invited-people-only) @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
 | `onExecutePostLogin(event, api)` | yes | none | The handler for a login or a renewal. For the membership service it lets in the owner or refuses, and calls nothing. For another service in the settings it calls `resolveSignIn`, and after a good answer at a login `makeServiceKnown`, and ends as Exit codes says | @spec(framework-runtime:requirements.memberships.current-groups-in-token) @spec(framework-runtime:requirements.memberships.one-sign-in) @spec(framework-runtime:requirements.memberships.owner-reaches-membership-service) |
 | `onContinuePostLogin(event, api)` | yes | none | The handler for a login the form paused. For the membership service, which never has a form, it always refuses. It repeats every check on the event. Of what the first handler found it uses only `vars.start`. Unless that is `code` or `offer`, a form that didn't verify the address ends the login as `denied: verified address needed`, with no call to the membership service, even if the person could get in by now: somebody else may have taken the password over while the form was open. Otherwise, in this order, it calls `recordVerifiedAddress` if the form verified the address, `resolveSignIn`, and `useSignInCode` if the answer is `InviteNeeded` and a code was typed. It never shows a form | @spec(framework-runtime:requirements.memberships.invited-people-only) @spec(framework-runtime:requirements.memberships.several-ways-to-sign-in) |
 
