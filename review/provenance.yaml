@@ -105,7 +105,7 @@ writes.nothing else:
   title: "A mistyped code means signing in again"
   added: "one try in each sign-in at a code an admin made, for an invite or for adding a way to sign in; another try means signing in again"
   gets: "A simpler form, and somebody guessing codes has to start over each time."
-  costs: "Someone who mistypes their code sees a refusal and has to go back to the app and sign in again, a few clicks and usually no password. It can happen when they join and when they add another way to sign in, not at other sign-ins."
+  costs: "Someone who mistypes their code sees a refusal and has to sign in again from the app, usually without a password. It can happen when they join or add another way to sign in, not at other sign-ins."
   alternative:
     text: "Let them try again on the same screen."
     gets: "A typing mistake costs only retyping."
@@ -146,7 +146,7 @@ arguments-and-options.sign-in-form.json:
   title: "One form with four starting screens does all the asking"
   added: "one form with every screen: choose how to verify an address, type the code we mailed, type an invite code, or an offer to verify; 3 new messages at most, a minute apart; what each says when a message can't be sent"
   gets: "Everything fits in one of the five Actions and forms the free Auth0 plan allows, so four of the five are used while the wishlist's old stub is there, and two once it is gone."
-  costs: "The screens look like Auth0's and have to be tried by hand on the real account each time the form changes. Someone can ask for 3 more messages, a minute apart, then has to sign in again. Someone new whose messages never arrive doesn't get in at all."
+  costs: "The screens look like Auth0's and need trying by hand on the real account after each change. After 3 more messages, a minute apart, someone has to sign in again. Someone new whose messages never arrive doesn't get in."
   alternative:
     text: "A form for each of the four starting points, each with all the screens it needs."
     gets: "Each is simpler to change alone."
@@ -191,7 +191,7 @@ writes.api.prompt.render:
   title: "Tell someone which provider their existing account uses"
   added: "the four starts, a random reference for each time the form is shown, and what the invite code screen explains: that this sign-in can't use the service yet, or that an account has the address and which provider it signs in with, which the requirement asks for"
   gets: "Someone who signs in with Discord, but joined with Google, is told so on the spot and can switch."
-  costs: "Whoever has shown that they hold an address learns that an account here has it and whether it signs in with Google, Discord or a password. For Google and Discord accounts we take the provider's word that the address is theirs, so a wrong word from one of them would tell a stranger."
+  costs: "Whoever holds an address learns that an account here has it and how it signs in. We take Google's and Discord's word on who holds it, so a wrong word would tell a stranger."
   alternative:
     text: "Say only that an account has the address. This would change the approved requirement."
     gets: "One detail fewer is told."
@@ -225,7 +225,7 @@ exit-codes.form shown:
   title: "Ask again at every sign-in until an address is verified"
   added: "someone who already gets in, with an address nobody verified, is offered to verify it at every sign-in in a browser until they do. The requirement says 'that is asked once'; this reads it as once verified, never asked again, so someone who skips is asked again. With no email provider only the invite code screen is ever shown"
   gets: "Someone already in, whose address isn't verified, gets reminded, so the address can become theirs in the membership service."
-  costs: "Whoever skips it presses skip on one extra screen at each sign-in, at every service, until they verify. If you meant the requirement's 'asked once' to cover skipping too, this breaks it. It reaches only people whose provider gives a new, unconfirmed address, which should be rare (a guess), and nobody at all until there is an email provider."
+  costs: "Whoever skips presses skip on an extra screen at each sign-in, at every service. If you meant 'asked once' to cover skipping, this breaks it. It should be rare (a guess), and nobody sees it before there is an email provider."
   alternative:
     text: "Offer it once for each account and address."
     gets: "One extra screen, once, and then never again."
@@ -317,7 +317,7 @@ environment.SETTINGS:
   title: "Each service's sign-in settings live in the Action's code"
   added: "JSON text in the Action's code, one object for the membership service and one entry for each other service; fields it doesn't know are ignored"
   gets: "Every run of the setup can read back what is there and see that no other service's settings changed. Auth0 never shows the value of a secret, so a secret can't be checked that way."
-  costs: "Anyone who can open your Auth0 account can read the settings, your Google account's number included. No key or password is among them. A misspelt field name isn't reported unless the field is needed. All of it shares the Action's limit of 100 kB of code, far more than a handful of services needs."
+  costs: "Anyone who can open your Auth0 account can read them, your Google account's number included, though no key or password. A misspelt field name isn't reported unless the field is needed."
   alternative:
     text: "An Auth0 secret for each service."
     gets: "They are hidden, even from someone with access to the account, and one service's settings can't be overwritten by a change to another's."
@@ -368,10 +368,10 @@ environment.membershipService signInFormId:
   added: "its form"
 environment.membershipService sendsMessages:
   origin: own
-  title: "Until you set up an email provider, new people with an unconfirmed address are refused"
+  title: "Without an email provider, refuse new people with unconfirmed addresses"
   added: "one switch for everything that needs an email provider at Auth0; there is none today, so it starts off"
   gets: "The services can go online now, with Google and with Discord accounts whose address Discord has confirmed, and with no email account to set up or pay for."
-  costs: "Until then nobody can sign up with an email address and a password, and someone new whose Discord address isn't confirmed has to confirm it in Discord first. Someone already in still gets in, but a changed address is recorded only once Google or Discord confirms it. Auth0's price list also says 'Email Workflow' isn't in the free plan, and it is unknown whether that stops our message, so passwords may turn out to need a paid plan."
+  costs: "Nobody new can use an email address and a password, or a Discord address Discord hasn't confirmed. It's unclear whether Auth0's free plan allows our message, since its price list leaves out 'Email Workflow', so passwords may need a paid plan."
   alternative:
     text: "Wait with going online until an email provider is set up and tried."
     gets: "Everyone can sign in every way from the first day."
