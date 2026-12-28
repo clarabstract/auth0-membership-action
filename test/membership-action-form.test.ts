@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import {
   type Answer, assertSignOut, claimsOf, CODE, codeRefused, declared, EMAIL, endings, event, FORM, formEvent, inviteNeeded, type Json,
   lets, login, LOGOUT, type Options, reasonOf, RENEWAL, resume, SENDS, settings, transaction, useFakeService, user,
-  varsOf, verifyNeeded, MS_NS, ownerEvent,
+  varsOf, verifyNeeded,
 } from './support/fixtures.ts';
 
 useFakeService();
@@ -331,68 +331,5 @@ describe('the continue handler: the code', () => {
       const outcome = await resume(formEvent('code'), sends(resolveSignIn));
       assert.deepEqual(outcome.renders, []);
     }
-  });
-});
-
-describe('the logo address', () => {
-  const LINE = 'Membership Action: settings not in their form: membershipService logoAddress.';
-  const START = 'https://pictures.example.test/';
-  const longest = START + 'a'.repeat(500 - START.length);
-  const set = (logoAddress: unknown, sendsMessages = true) => settings({ sendsMessages, logoAddress });
-  const shown = async (logoAddress: unknown, sendsMessages = true, logged = 0, resolveSignIn = inviteNeeded()) => {
-    const outcome = await login(event(), { settings: set(logoAddress, sendsMessages), answers: { resolveSignIn } });
-    return { vars: varsOf(outcome, logged), logs: outcome.logs };
-  };
-
-  for (const good of [`${START}logo.png`, `${START}a%20b.jpg?w=64&v=2#x|~`, longest]) {
-    it(`passes ${good.slice(0, 60)} to the form at every start`, async () => {
-      for (const resolveSignIn of [verifyNeeded(), inviteNeeded(), lets({}, true)]) {
-        assert.equal((await shown(good, true, 0, resolveSignIn)).vars.logo_address, good);
-      }
-      assert.equal((await shown(good, false)).vars.logo_address, good);
-    });
-  }
-
-  it('is left out, with no line, when there is none', async () => {
-    assert.ok(!('logo_address' in (await shown(undefined)).vars));
-  });
-
-  const bad: [string, unknown][] = [
-    ['http', 'http://pictures.example.test/logo.png'],
-    ['data', 'data:image/png;base64,AAAA'],
-    ['another case of https', 'HTTPS://pictures.example.test/logo.png'],
-    ['no host', 'https://'],
-    ['empty', ''],
-    ['too long', `${longest}a`],
-    ['a space', `${START}a b.png`],
-    ['a space in front', ` ${START}logo.png`],
-    ['a line break', `${START}logo.png\n`],
-    ['a control character', `${START}a\u007f.png`],
-    ...['"', "'", '`', '<', '>', '\\', '{', '}'].map((c): [string, unknown] => [`the character ${c}`, `${START}a${c}b.png`]),
-    ['not ASCII', `${START}caf\u00e9.png`],
-    ['null', null],
-    ['a number', 5],
-    ['true', true],
-    ['a list', [`${START}logo.png`]],
-    ['an object', { href: `${START}logo.png` }],
-  ];
-  for (const [name, value] of bad) {
-    it(`counts one with ${name} as left out, and logs the field alone`, async () => {
-      // `go` also checks that no line holds a value from the settings.
-      const { vars, logs } = await shown(value, true, 1);
-      assert.ok(!('logo_address' in vars));
-      assert.deepEqual(logs, [LINE]);
-      assert.ok(!('logo_address' in (await shown(value, false)).vars));
-    });
-  }
-
-  it('logs nothing when no form is shown, and stops nobody', async () => {
-    const options = { settings: set('http://pictures.example.test/logo.png') };
-    claimsOf(await login(event(), options));
-    claimsOf(await login(event({ transaction: RENEWAL }), options));
-    claimsOf(await resume(formEvent('offer'), options));
-    claimsOf(await login(event(), { ...options, canRedirect: false, answers: { resolveSignIn: lets({}, true) } }));
-    reasonOf(await login(event(), { ...options, canRedirect: false, answers: { resolveSignIn: inviteNeeded() } }));
-    claimsOf(await login(ownerEvent(), options), 0, MS_NS);
   });
 });

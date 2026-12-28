@@ -72,10 +72,6 @@ function isOrigin(value) {
   return value === origin || value === `${origin}/`;
 }
 
-// Printable ASCII with nothing that could end the attribute or the template around it in the message.
-const isLogoAddress = (value) =>
-  isWebAddress(value) && value.length <= 500 && /^[!-~]+$/.test(value) && !/["'`<>\\{}]/.test(value);
-
 function isClaimNamespace(value) {
   if (!isWebAddress(value)) return false;
   const { href, hostname } = new URL(value);
@@ -468,7 +464,7 @@ async function askMembershipService(event, api, isAfterForm) {
   const { user } = event;
   if (!isSet(user?.user_id) || !hasOneIdentity(user)) return REASONS.identity;
 
-  const { tokenIssuer, sendsMessages, signInFormId, logoAddress } = membership;
+  const { tokenIssuer, sendsMessages, signInFormId } = membership;
   const signOut = signOutAddress(tokenIssuer);
   const provider = providerOf(user.user_id);
   const address = isSet(user.email) ? user.email : undefined;
@@ -507,8 +503,6 @@ async function askMembershipService(event, api, isAfterForm) {
 
     const start = formStart(answer, { address, provider, sendsMessages });
     if (start !== undefined && event.transaction?.protocol === CODE_SIGN_IN && api.redirect.canRedirect() === true) {
-      // Only for the message, so it is in none of the field lists above: a bad one stops nobody.
-      const hasLogo = isLogoAddress(logoAddress);
       const vars = {
         start,
         service_name: service.name,
@@ -516,10 +510,8 @@ async function askMembershipService(event, api, isAfterForm) {
         sign_out_address: signOut,
         message_reference: crypto.randomUUID(),
         ...(start === 'code' ? { explanation: explanationOf(existingAccountProvider) } : { address }),
-        ...(hasLogo ? { logo_address: logoAddress } : {}),
       };
       api.prompt.render(signInFormId, { vars });
-      if (sendsMessages && logoAddress !== undefined && !hasLogo) log('settings not in their form: membershipService logoAddress');
       return undefined;
     }
   }

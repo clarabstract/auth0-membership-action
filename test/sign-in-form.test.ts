@@ -1,7 +1,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { event, inviteNeeded, type Json, lets, login, settings, useFakeService, user, varsOf, verifyNeeded } from './support/fixtures.ts';
+import { event, inviteNeeded, type Json, lets, login, SENDS, useFakeService, user, varsOf, verifyNeeded } from './support/fixtures.ts';
 
 const text = readFileSync(new URL('../sign-in-form.json', import.meta.url), 'utf8');
 const load = (): Json => JSON.parse(text);
@@ -17,7 +17,7 @@ useFakeService();
 const given: Record<string, string[]> = {};
 before(async () => {
   for (const [who, resolveSignIn] of [[{}, verifyNeeded()], [{ user_id: 'auth0|1' }, verifyNeeded()], [{}, inviteNeeded()], [{}, lets({}, true)]] as const) {
-    const vars = varsOf(await login(event({ user: user(who) }), { settings: settings({ sendsMessages: true, logoAddress: 'https://pictures.example.test/logo.png' }), answers: { resolveSignIn } }));
+    const vars = varsOf(await login(event({ user: user(who) }), { settings: SENDS(), answers: { resolveSignIn } }));
     given[vars.start] = Object.keys(vars);
   }
   assert.deepEqual(Object.keys(given).sort(), [...STARTS].sort());
@@ -300,23 +300,6 @@ describe('sign-in-form.json', () => {
     for (const { params } of scope.sent.filter((s: Json) => s.action === 'GENERATE_CODE')) assert.deepEqual(params, { reference: 'fake-reference', length: 6 });
   });
 
-  it('opens both messages with the picture, escaped, only when there is one, and with no link', () => {
-    const picture = `{% if custom_vars.logo_address contains 'https' %}<p><img src="{{custom_vars.logo_address | escape}}" width="64" alt=""></p>\n{% endif %}<p>Hello,</p>`;
-    const messages = actionsOf(load().flows[SEND], 'SEND_EMAIL');
-    assert.equal(messages.length, 2);
-    for (const { params } of messages) {
-      assert.ok(params.body.startsWith(picture), params.body);
-      assert.equal(params.body.match(/<img /g).length, 1);
-      assert.doesNotMatch(params.body, /<a[\s>]/);
-      assert.equal(params.custom_vars.logo_address, '{{vars.logo_address}}');
-    }
-  });
-
-  it('has no field or screen named logo_address', () => {
-    const named = [...within(load().form)].filter((o) => [o.id, o.key, o.alias].includes('logo_address'));
-    assert.deepEqual(named, []);
-  });
-
   it('says when a message was not sent, on the screen the first time and as an error after that', () => {
     const flow = load().flows[SEND];
     const code = { code: '012345' };
@@ -390,7 +373,6 @@ describe('sign-in-form.json', () => {
       'the check node only sends': (f) => (step(f, 'flow_check').flow_id = SEND),
       'a hidden field named verified_address': (f) => (f.form.start.hidden_fields = [{ key: 'verified_address' }]),
       'a field named address': (f) => (step(f, 'step_code').components[1].id = 'address'),
-      'a field named logo_address': (f) => (step(f, 'step_code').components[1].id = 'logo_address'),
       'a field that is not masked': (f) => (step(f, 'step_code').components[1].sensitive = false),
       'verified before the check': (f) => f.flows[CHECK].actions.unshift({ id: 'x', type: 'FLOW', action: 'STORE_VARS', params: { vars: { verified_address: '{{vars.address}}' } } }),
       'verified to what was typed': (f) => (actionsOf(f.flows[CHECK], 'STORE_VARS')[0].params.vars.verified_address = '{{fields.verified_address}}'),
