@@ -33,6 +33,9 @@ const CALLS_BUDGET_MS = 10_000;
 const MAX_CLAIMS_BYTES = 4096;
 const MAX_CODE_LENGTH = 200;
 
+// The one tenant of the membership service is nobody's group, so no group's name can be shown for it.
+const OWNER_TENANT_NAME = 'Membership';
+
 const CHAT_ROLE = 'CHAT';
 
 // The JSON-RPC code of an error the membership service's schema declares.
@@ -353,11 +356,13 @@ function letOwnerIn(event, api, isAfterForm) {
       (isRenewal(event) || returnsTo(event, own.adminPageAddress));
     if (!isOwnerHere) return notTheOwner(issuer);
 
-    setClaims(api, {
+    const claims = {
       [`${claimNamespace}user_id`]: owner.userId,
       [`${claimNamespace}tenants`]: { [owner.tenantId]: roles },
       [`${claimNamespace}default_tenant`]: owner.tenantId,
-    });
+    };
+    const withName = { ...claims, [`${claimNamespace}tenant_names`]: { [owner.tenantId]: OWNER_TENANT_NAME } };
+    setClaims(api, sizeOf(withName) > MAX_CLAIMS_BYTES ? claims : withName);
     return undefined;
   } catch {
     return notTheOwner(issuer);

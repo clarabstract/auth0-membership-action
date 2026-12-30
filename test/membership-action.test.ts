@@ -15,6 +15,7 @@ const OWNER_CLAIMS = {
   [`${MS_NS}user_id`]: OWNER_ID,
   [`${MS_NS}tenants`]: { [OWNER_TENANT]: ['CHAT', 'SCRIPT', 'OWNER'] },
   [`${MS_NS}default_tenant`]: OWNER_TENANT,
+  [`${MS_NS}tenant_names`]: { [OWNER_TENANT]: 'Membership' },
 };
 
 function assertOwner(outcome: Awaited<ReturnType<typeof login>>) {

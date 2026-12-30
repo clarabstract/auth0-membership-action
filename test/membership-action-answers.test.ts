@@ -456,7 +456,7 @@ describe('the claims through the real token check', () => {
       const { userId, tenantId, roles } = outcome.caller;
       assert.deepEqual({ userId, tenantId, roles }, { userId: USER, tenantId: expected, roles: ['CHAT', 'SCRIPT', 'EDITOR'] });
     }
-    assert.deepEqual(Object.keys(claims).filter((name) => name !== `${NS}tenant_names`).sort(),
+    assert.deepEqual(Object.keys(claims).sort(),
       Object.values(AUTH0_CLAIM_SUFFIXES).map((suffix) => NS + suffix).sort());
   });
 
@@ -465,5 +465,6 @@ describe('the claims through the real token check', () => {
     assert.ok(outcome.ok);
     const { userId, tenantId, roles } = outcome.caller;
     assert.deepEqual({ userId, tenantId, roles }, { userId: OWNER_ID, tenantId: OWNER_TENANT, roles: ['CHAT', 'SCRIPT', 'OWNER'] });
+    assert.deepEqual({ ...outcome.tenantNames }, { [OWNER_TENANT]: 'Membership' });
   });
 });
