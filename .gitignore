@@ -11,3 +11,4 @@ findings/
 # Copies and databases the tests make.
 .data/
 !review/verdicts.yaml
+!review/rated-contract.json

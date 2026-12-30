@@ -3,7 +3,7 @@
   "reviewer": "clara",
   "skill": "spec-component",
   "scope": "auth0-membership-action",
-  "rated": "2026-12-27",
+  "rated": "2026-12-30T22:30:55.958Z",
   "items": {
     "arguments-and-options.onExecutePostLogin(event, api)": {
       "factors": {
